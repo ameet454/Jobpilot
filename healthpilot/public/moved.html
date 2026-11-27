@@ -67,7 +67,7 @@
         note.hidden = false;
       }
       var btn = document.getElementById('go'), msg = document.getElementById('msg'), skip = document.getElementById('skip');
-      var win = null, timer = null;
+      var win = null, timer = null, sent = null;
       skip.addEventListener('click', function (e) {
         if (win && !win.closed && btn.hidden) { e.preventDefault(); win.focus(); return; } // after a move: back to that tab
         if (!btn.hidden) set(SKIPPED);
@@ -93,13 +93,16 @@
         if (e.origin !== HOME || !win || e.source !== win || !e.data) return;
         if (e.data.type === 'thaalify-ready') {
           raw = get(KEY) || raw; // include anything saved since this page loaded
+          sent = raw;
           win.postMessage({ type: 'thaalify-move', state: raw }, HOME);
         }
         if (e.data.type === 'thaalify-moved') {
           clearTimeout(timer);
           if (e.data.ok) {
             set(MOVED);
-            del(KEY); // the data lives on thaalify.com now (with an undo copy); none is left on this address
+            // The data lives on thaalify.com now (with an undo copy), so none is left on this address,
+            // unless an open tab saved more here meanwhile: then it stays, and the card returns next visit.
+            if (get(KEY) === sent) del(KEY);
             del(SKIPPED); del(FILE);
             msg.textContent = 'Done. Your data is on thaalify.com now: carry on in the new tab. You can close this one.';
             document.getElementById('note').hidden = true;
