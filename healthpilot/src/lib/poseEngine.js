@@ -22,7 +22,7 @@ function blockTelemetry() {
   const real = globalThis.fetch.bind(globalThis);
   const guarded = (input, init) => {
     const url = typeof input === 'string' ? input : input?.url || String(input);
-    return url.startsWith(TELEMETRY) ? Promise.reject(new TypeError('Blocked by HealthPilot')) : real(input, init);
+    return url.startsWith(TELEMETRY) ? Promise.reject(new TypeError('Blocked by Thaalify')) : real(input, init);
   };
   guarded.__hpGuard = true;
   globalThis.fetch = guarded;

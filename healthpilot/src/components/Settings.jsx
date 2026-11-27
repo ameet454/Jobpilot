@@ -12,7 +12,7 @@ export default function Settings({ onClose }) {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `healthpilot-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `thaalify-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -27,7 +27,7 @@ export default function Settings({ onClose }) {
     const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    a.download = 'healthpilot-food-log.csv';
+    a.download = 'thaalify-food-log.csv';
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -38,7 +38,7 @@ export default function Settings({ onClose }) {
     if (!file) return;
     try {
       const data = JSON.parse(await file.text());
-      if (!data || typeof data !== 'object' || !data.days) throw new Error('Not a HealthPilot backup');
+      if (!data || typeof data !== 'object' || !data.days) throw new Error('Not a Thaalify backup');
       dispatch({ type: 'IMPORT', state: data });
       setMsg('✅ Backup restored.');
     } catch (err) {
@@ -64,7 +64,7 @@ export default function Settings({ onClose }) {
           <input ref={fileRef} type="file" accept="application/json" hidden onChange={importData} />
         </div>
         {msg && <p className="small">{msg}</p>}
-        <button className="btn danger sm" onClick={() => { if (confirm('Delete all HealthPilot data on this device? This cannot be undone.')) dispatch({ type: 'RESET' }); }}>
+        <button className="btn danger sm" onClick={() => { if (confirm('Delete all Thaalify data on this device? This cannot be undone.')) dispatch({ type: 'RESET' }); }}>
           Delete all data
         </button>
       </Card>

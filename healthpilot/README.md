@@ -1,4 +1,6 @@
-# HealthPilot 🫀
+# Thaalify 🫀
+
+(Formerly HealthPilot. The code, folder and storage key keep the old name, so saved data is unaffected.)
 
 A free, private calorie, macro and habit tracker built for Indian food. It's written in **React** (with Vite) and works offline as an installable PWA.
 
@@ -86,6 +88,26 @@ On the server afterwards: `FORCE=1 /opt/healthpilot/update.sh` deploys immediate
 `tail -f /var/log/healthpilot-update.log` shows each deploy. Releases are kept in
 `/opt/healthpilot/www/releases`; to roll back, point the `current` link at an older one.
 If the server has no Traefik, the script hands over to `vps-setup.sh` below.
+
+## Move to a new domain (medreglens.tech → thaalify.com)
+
+The server answers on ports 80/443 with nginx, and the app's files auto-update in `/opt/healthpilot/www/current`.
+`deploy/change-domain.sh` points a new domain at the same files:
+
+1. Buy the domains, then in hPanel → **Domains → (each domain) → DNS records** set the **A** records for `@` and `www`
+   to the server's IP (the same one medreglens.tech uses) and delete any **AAAA** records.
+2. In hPanel → **VPS → Browser terminal**, check, then switch:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ameet454/Jobpilot/claude/youthful-brown-hczlf7/healthpilot/deploy/change-domain.sh -o cd.sh
+bash cd.sh thaalify.com thaalify.in --check
+bash cd.sh thaalify.com thaalify.in
+```
+
+Afterwards `https://thaalify.com` serves the app with its own HTTPS certificate. `www.thaalify.com`, `thaalify.in` and
+`www.thaalify.in` redirect to it. The old address shows `public/moved.html`, which carries each visitor's saved data across
+(`src/lib/move.js`) and retires the old offline copy (`public/sw-retire.js`). A name whose DNS is not ready yet is skipped:
+run the same command again later. The nginx files are backed up to `/root/domain-backup-<date>/` first.
 
 ## Deploy to a Hostinger VPS without Docker (nginx, one command)
 

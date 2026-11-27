@@ -35,7 +35,7 @@ function localReply(q, { totals, targets, profile }) {
 export default function Coach({ date }) {
   const { state, targets } = useStore();
   const insights = useMemo(() => buildInsights(state, targets, date), [state, targets, date]);
-  const [msgs, setMsgs] = useState([{ role: 'assistant', content: `Hi ${state.profile.name || 'there'} 👋 I'm your HealthPilot coach. I can see today's log and your targets — ask me anything about food, protein or progress.` }]);
+  const [msgs, setMsgs] = useState([{ role: 'assistant', content: `Hi ${state.profile.name || 'there'} 👋 I'm your Thaalify coach. I can see today's log and your targets — ask me anything about food, protein or progress.` }]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const endRef = useRef(null);

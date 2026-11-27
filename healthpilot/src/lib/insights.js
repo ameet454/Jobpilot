@@ -43,7 +43,7 @@ export function buildInsights(state, targets, today = dateKey()) {
     }
     if (hour >= 19 && t.fib < targets.fib * 0.5) out.push({ tone: 'info', icon: '🥗', title: 'Fibre is low today', body: `You're at ${Math.round(t.fib)} g of ${targets.fib} g. Add salad, a guava, or swap white rice for jowar/bajra roti.` });
   } else if (hour >= 11) {
-    out.push({ tone: 'info', icon: '📝', title: 'Nothing logged yet today', body: 'Type your meal the way you would text a friend — "2 roti, dal, salad" — and HealthPilot does the maths.' });
+    out.push({ tone: 'info', icon: '📝', title: 'Nothing logged yet today', body: 'Type your meal the way you would text a friend — "2 roti, dal, salad" — and Thaalify does the maths.' });
   }
 
   const waterTarget = targets.water;

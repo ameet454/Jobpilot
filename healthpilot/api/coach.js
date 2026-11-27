@@ -1,5 +1,5 @@
 /**
- * HealthPilot — optional AI endpoint (Vercel serverless)
+ * Thaalify — optional AI endpoint (Vercel serverless)
  * POST /api/coach  { mode: 'chat' | 'parse' | 'photo', ... }
  *
  *  chat  → { messages: [{role, content}], context } → { reply }
@@ -27,7 +27,7 @@ const ITEM_SCHEMA = `Return ONLY JSON: {"items":[{"name":string,"serving":string
 - Use typical Indian home-cooked recipes and portion sizes (katori ≈ 150 g, roti ≈ 40 g) unless told otherwise.
 - Include visible oil/ghee in the dish values. Be realistic, not optimistic.`;
 
-const COACH_SYSTEM = `You are HealthPilot Coach, a friendly, evidence-based nutrition and fitness coach for Indian users.
+const COACH_SYSTEM = `You are Thaalify Coach, a friendly, evidence-based nutrition and fitness coach for Indian users.
 - Use the user's data in CONTEXT (targets, today's log, weekly averages). Quote their real numbers.
 - Recommend everyday Indian foods with portions and approximate kcal/protein.
 - Be concise: ≤ 120 words, short bullets when listing. Plain text, no markdown headers.
@@ -40,7 +40,7 @@ async function openrouter(messages, { json = false, maxTokens = 700 } = {}) {
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-      'X-Title': 'HealthPilot',
+      'X-Title': 'Thaalify',
     },
     body: JSON.stringify({
       model: MODEL,

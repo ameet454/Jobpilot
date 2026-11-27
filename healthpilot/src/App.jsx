@@ -53,7 +53,7 @@ export default function App() {
       <main className="onboarding">
         <div className="brand-hero">
           <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="56" height="56" />
-          <h1>HealthPilot</h1>
+          <h1>Thaalify</h1>
           <p>Calorie, protein & habit tracking built for Indian food. Free, private, and fast — log a meal by typing it like a text.</p>
           <ul className="usp">
             <li><Zap size={16} />Type “2 roti, dal, salad” — logged in one tap</li>
@@ -77,7 +77,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand"><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="28" height="28" /><span>HealthPilot</span></div>
+        <div className="brand"><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="28" height="28" /><span>Thaalify</span></div>
         <div className="date-nav">
           <button className="icon-btn" aria-label="Previous day" onClick={() => setDate((d) => addDays(d, -1))}><ChevronLeft size={18} /></button>
           <button className="date-label" onClick={() => setDate(today)} title="Jump to today">{prettyDay(date, today)}</button>

@@ -1,6 +1,6 @@
 <?php
 /**
- * HealthPilot — optional AI endpoint for PHP hosting (Hostinger shared/cloud).
+ * Thaalify — optional AI endpoint for PHP hosting (Hostinger shared/cloud).
  * Mirrors api/coach.js (the Vercel version). POST JSON { mode: chat|parse|photo }.
  *
  * Key: put it in api/config.php (see config.example.php). That file is
@@ -41,7 +41,7 @@ const ITEM_SCHEMA = 'Return ONLY JSON: {"items":[{"name":string,"serving":string
 - Use typical Indian home-cooked recipes and portion sizes (katori ≈ 150 g, roti ≈ 40 g) unless told otherwise.
 - Include visible oil/ghee in the dish values. Be realistic, not optimistic.';
 
-const COACH_SYSTEM = 'You are HealthPilot Coach, a friendly, evidence-based nutrition and fitness coach for Indian users.
+const COACH_SYSTEM = 'You are Thaalify Coach, a friendly, evidence-based nutrition and fitness coach for Indian users.
 - Use the user\'s data in CONTEXT (targets, today\'s log, weekly averages). Quote their real numbers.
 - Recommend everyday Indian foods with portions and approximate kcal/protein.
 - Be concise: ≤ 120 words, short bullets when listing. Plain text, no markdown headers.
@@ -57,7 +57,7 @@ function openrouter($messages, $json, $maxTokens) {
     CURLOPT_POST => true,
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_TIMEOUT => 45,
-    CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $apiKey, 'X-Title: HealthPilot'],
+    CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $apiKey, 'X-Title: Thaalify'],
     CURLOPT_POSTFIELDS => json_encode($payload),
   ]);
   $res = curl_exec($ch);

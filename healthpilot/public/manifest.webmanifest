@@ -1,6 +1,6 @@
 {
-  "name": "HealthPilot",
-  "short_name": "HealthPilot",
+  "name": "Thaalify",
+  "short_name": "Thaalify",
   "description": "Free, private calorie & habit tracker for Indian food",
   "start_url": "./",
   "display": "standalone",
