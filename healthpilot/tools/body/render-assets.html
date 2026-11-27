@@ -116,19 +116,31 @@ if (only !== 'thumbs') {
       renderer.outputColorSpace = pass === 'shade' ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace;
       renderer.toneMapping = pass === 'shade' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
       const scene = new THREE.Scene();
-      if (pass === 'shade') addStudio(renderer, scene, { shadows: false });
       const body = buildBody(data);
       body.uniforms.idMode.value = pass === 'id' ? 1 : 0;
       scene.add(body.mesh);
       const R = rig(MAP_POSE, 0);
       poseBody(body, R);
+      if (pass === 'shade') {
+        // Atlas figure, same as the thumbnails: grey muscles and a clay cap where the skin shows.
+        const lights = addStudio(renderer, scene, { shadows: false, atlas: true });
+        scene.environmentIntensity = 0.3; lights.key.intensity = 2.8; lights.key.position.set(x * 300, 320, 140);
+        setXray(body, 1); scene.add(buildClayCap(body).mesh);
+        const am = anatomyMaterials();
+        const an = buildAnatomy(adata, (g) => (g === 'bone' ? am.bone : am.muscle)); scene.add(an.mesh);
+        poseAnatomy(an, R);
+      }
       const top = R.J.head[1] + 22; const bottom = 0;
       const half = (top - bottom) / 2 + 4; const mid = (top + bottom) / 2;
       const cam = new THREE.OrthographicCamera(-half / 2, half / 2, half, -half, 1, 1000);
       cam.position.set(x * 400, mid, 0); cam.lookAt(0, mid, 0);
       renderer.setClearColor(0x000000, 0);
       renderer.render(scene, cam);
-      const url = renderer.domElement.toDataURL(pass === 'shade' ? 'image/webp' : 'image/png', 0.92);
+      let url;
+      if (pass === 'shade') {
+        const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; c2.getContext('2d').drawImage(renderer.domElement, 0, 0);
+        url = outlined(c2, 1).toDataURL('image/webp', 0.92);
+      } else url = renderer.domElement.toDataURL('image/png');
       show(url, 150);
       await save(`body/map-${view}-${pass}.${pass === 'shade' ? 'webp' : 'png'}`, url);
       log(`map ${view} ${pass}`);

@@ -58,14 +58,23 @@ function Tile({ ex, num, dose, sub, onOpen }) {
 }
 const doseLabel = (ex, item) => `${item.sets}×${item.reps[0] === item.reps[1] ? item.reps[0] : `${item.reps[0]}–${item.reps[1]}`}${ex.unit === 'time' ? 's' : ''}`;
 
-function MusclePills({ ex, all = false }) {
+/** Target and helping muscles as two plain lines, keyed to the colours on the figure. */
+function MuscleLines({ ex }) {
   return (
-    <span className="pills">
-      {ex.focus.map((m) => <span key={m} className="mpill" style={{ '--c': MUSCLE_COLOR.primary }}>{headLabel(m)}</span>)}
-      {ex.helpers.slice(0, all ? undefined : 2).map((m) => <span key={m} className="mpill soft" style={{ '--c': MUSCLE_COLOR.secondary }}>{headLabel(m)}</span>)}
-    </span>
+    <div className="mlines">
+      <p><i style={{ background: MUSCLE_COLOR.primary }} /><b>Target</b>{ex.focus.map(headLabel).join(', ')}</p>
+      {ex.helpers.length > 0 && <p><i style={{ background: MUSCLE_COLOR.secondary }} /><b>Helping</b>{ex.helpers.map(headLabel).join(', ')}</p>}
+    </div>
   );
 }
+
+/** Main kit for a day, from the exercises' equipment text: "Barbell, Dumbbells, Cable". */
+const KIT = [['Barbell', /barbell|ez bar/i], ['Dumbbells', /dumbbell/i], ['Cable', /cable/i], ['Machine', /machine|press machine|leg press|smith/i], ['Pull-up bar', /pull-up bar|bar$/i], ['Bodyweight', /bodyweight/i]];
+function dayKit(exercises) {
+  const all = exercises.map((e) => EXERCISE_BY_ID[e.id].equipment).join(' | ');
+  return KIT.filter(([, re]) => re.test(all)).map(([k]) => k).slice(0, 3).join(', ');
+}
+const dayMinutes = (exercises) => Math.round(exercises.reduce((a, e) => a + e.sets * (45 + e.rest), 0) / 60 / 5) * 5;
 
 /* ── Exercise detail: animation + where to feel it + how to ─────────── */
 export function ExerciseSheet({ id, onClose, onOpen }) {
@@ -106,7 +115,7 @@ export function ExerciseSheet({ id, onClose, onOpen }) {
           )}
           <Card title="Muscles worked">
             <BodyMap roles={(k) => headRole(ex, k)} />
-            <MusclePills ex={ex} all />
+            <MuscleLines ex={ex} />
           </Card>
           <Card title="How to do it">
             <ol className="steps">{ex.steps.map((s2) => <li key={s2}>{s2}</li>)}</ol>
@@ -115,7 +124,7 @@ export function ExerciseSheet({ id, onClose, onOpen }) {
               <p><Clock size={16} aria-hidden="true" /><span><b>Tempo</b>{ex.tempo.lift}s lift · {ex.tempo.squeeze}s squeeze · {ex.tempo.lower}s lower. The 3-D coach moves at this speed.</span></p>
             </div>
           </Card>
-          <Card title="⚠️ Common mistakes">
+          <Card title="Common mistakes">
             <ul className="mistakes">{ex.mistakes.map((m) => <li key={m}><X size={15} aria-hidden="true" />{m}</li>)}</ul>
           </Card>
           {(pr || last) && (
@@ -159,6 +168,7 @@ function PlanView({ date, onStart, onOpen }) {
   const next = nextPlanDay(state.workouts, days, date);
   const [open, setOpen] = useState(next.id);
   const plan = PLANS[state.gym.plan] || PLANS.ppl;
+  const lastWeek = (() => { const t = new Date(`${date}T12:00:00`); t.setDate(t.getDate() - 7); return dateKey(t); })();
   return (
     <div className="stack">
       <Card title="Your 5-day plan">
@@ -176,12 +186,19 @@ function PlanView({ date, onStart, onOpen }) {
 
       {days.map((d, i) => {
         const isNext = d.id === next.id;
+        // Finished in the last 7 days: show a tick instead of leaving the day looking untouched.
+        const doneOn = Object.entries(state.workouts).filter(([k, w]) => w.dayId === d.id && w.finishedAt && k <= date && k > lastWeek).map(([k]) => k).sort().pop();
         return (
-          <section key={d.id} className={`card day ${isNext ? 'next' : ''}`}>
+          <section key={d.id} className={`card day ${isNext ? 'next' : ''} ${doneOn ? 'done' : ''}`}>
             <button type="button" className="day-head" onClick={() => setOpen(open === d.id ? null : d.id)} aria-expanded={open === d.id}>
-              <span className="day-num">Day {i + 1}<small>{WEEK[i]}</small></span>
-              <span className="grow"><b>{d.name}</b><span className="muted small">{d.focus} · {d.exercises.length} exercises</span></span>
-              {isNext && <span className="badge">Next</span>}
+              <span className="day-num">{doneOn ? <Check size={20} strokeWidth={3} aria-label="Done" /> : <>Day {i + 1}<small>{WEEK[i]}</small></>}</span>
+              <span className="grow">
+                <b>{d.name}</b>
+                <span className="muted small">{d.focus}</span>
+                <span className="day-meta">{d.exercises.length} exercises · ~{dayMinutes(d.exercises)} min · {dayKit(d.exercises)}</span>
+              </span>
+              {isNext && !doneOn && <span className="badge">Next</span>}
+              {doneOn && <span className="badge done">Done {shortDay(doneOn)}</span>}
               <ChevronDown size={18} className={`chev ${open === d.id ? 'up' : ''}`} aria-hidden="true" />
             </button>
             {open === d.id && (
