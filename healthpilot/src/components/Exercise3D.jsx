@@ -6,9 +6,9 @@ import { repPhase, STAGE_LOAD } from '../lib/pose.js';
 import { headLabel, headRole, seeThrough } from '../data/exercises.js';
 import { cuesFor } from '../data/coaching.js';
 import ExerciseFigure from './ExerciseFigure.jsx';
-import { BODY_CREDIT, bodyAnchor, buildBody, buildClayCap, GLOW, loadBody, poseBody, setHands, setPump, setRoles, setXray } from './bodyModel.js';
-import { ANATOMY_CREDIT, anatomyMaterials, anatomyPump, anatomyRole, buildAnatomy, buildHalo, haloLevel, loadAnatomy, poseAnatomy } from './anatomyModel.js';
-import { addFloor, addStudio, buildProps, defaultView, fitView, floorGlow, framing, makeMaterials, studioBackdrop } from './scene3d.js';
+import { BODY_CREDIT, bodyAnchor, buildBody, buildClayCap, loadBody, poseBody, setHands, setPump, setRoles, setXray } from './bodyModel.js';
+import { ANATOMY_CREDIT, anatomyMaterials, ATLAS, anatomyPump, anatomyRole, buildAnatomy, loadAnatomy, poseAnatomy } from './anatomyModel.js';
+import { addFloor, addStudio, buildProps, defaultView, fitView, framing, makeMaterials, studioBackdrop } from './scene3d.js';
 import { buildOverlays, OVERLAY_COLOR } from './overlays3d.js';
 import { liftTiming, stressCurve, stressSummary } from '../lib/biomech.js';
 import { JOINT_LABEL } from '../lib/rig3d.js';
@@ -32,18 +32,19 @@ export default function Exercise3D({ ex }) {
   const mount = useRef(null);
   const label = useRef(null);
   const leverTag = useRef(null);
-  const ctl = useRef({ playing: true, speed: 1, voice: false, setView: null, path: true, forces: false });
+  const ctl = useRef({ playing: true, speed: 1, voice: false, setView: null, path: false, forces: false, layer: 'anatomy' });
   const [ui, setUi] = useState({ stage: null, left: 0, progress: 0, rep: 0, cue: '', done: false });
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
   const [voice, setVoice] = useState(false);
   const [view, setView] = useState('auto');
-  const [showPath, setShowPath] = useState(true);
+  // Off by default: a clean anatomy view first, the coaching overlays on request.
+  const [showPath, setShowPath] = useState(false);
   // Line of force and lever arm: for the curious, off by default to keep the view clean.
   const [showForces, setShowForces] = useState(false);
-  // 'auto': starts as skin, turns to anatomy once the rep gets going.
-  const [layer, setLayer] = useState('auto');
-  const [xrayOn, setXrayOn] = useState(false);
+  // Anatomy-atlas view by default (grey muscles, the working muscle in red); skin on request.
+  const [layer, setLayer] = useState('anatomy');
+  const [xrayOn, setXrayOn] = useState(true);
   const [failed, setFailed] = useState(() => typeof window !== 'undefined' && !webglOk());
   const [loading, setLoading] = useState(true);
   const cues = cuesFor(ex);
@@ -76,19 +77,20 @@ export default function Exercise3D({ ex }) {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.0;
     el.prepend(renderer.domElement);
 
-    // Cinematic dark studio: skin and working muscles read best against it.
+    // Clean white studio, like an anatomy atlas: grey muscles with the working one in red.
     const scene = new THREE.Scene();
-    const backdrop = studioBackdrop();
+    const backdrop = studioBackdrop(true);
     scene.background = backdrop;
-    addStudio(renderer, scene, { shadows: !LOW_END, dark: true, cinema: true });
-    const mat = makeMaterials(true);
+    addStudio(renderer, scene, { shadows: !LOW_END, atlas: true });
+    const mat = makeMaterials(false);
     const { ox } = framing(ex);
-    if (!ex.noFloor) { addFloor(scene, mat); floorGlow(scene); }
+    if (!ex.noFloor) addFloor(scene, mat);
     const dv = defaultView(ex);
     const fit = fitView(ex, ox, dv.az, dv.el, 30);
+    if (dv.zoom) fit.dist *= dv.zoom; // steep views need room for the plates
 
     const camera = new THREE.PerspectiveCamera(30, 1, 1, 5000);
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -117,20 +119,17 @@ export default function Exercise3D({ ex }) {
     // The anatomy under the skin (muscles + skeleton), posed by the same rig.
     const amat = anatomyMaterials();
     let anatomy = null;
-    let halo = null;
     loadAnatomy()
       .then((data) => {
         if (disposed) return;
         anatomy = buildAnatomy(data, (g) => amat[anatomyRole(ex, g, headRole, seeThrough)]);
         anatomy.mesh.visible = false;
         group.add(anatomy.mesh);
-        halo = buildHalo(anatomy, (g) => anatomyRole(ex, g, headRole, seeThrough));
-        halo.mesh.visible = false;
-        group.add(halo.mesh);
+        // No glow halo: a plain red muscle reads cleaner on the white studio.
       })
       .catch(() => {}); // the skin view still works without it
     const updateProps = buildProps(group, ex, mat, ox);
-    const overlays = buildOverlays(scene, ex, ox, { dark: true });
+    const overlays = buildOverlays(scene, ex, ox, { dark: false });
     const curveAt = (t) => {
       if (!curve) return 1;
       const sProg = ex.lift === 'BA' ? 1 - t : t;
@@ -177,7 +176,7 @@ export default function Exercise3D({ ex }) {
     };
 
     const anchorHead = ex.focus[0];
-    const st = { clock: 0, last: null, rep: 0, prev: null, tip: 0, lastUi: 0, banner: 0, glow: 0.5, xray: 0, lifted: 0, xrayUi: false, breath: 0, pump: 0 };
+    const st = { clock: 0, last: null, rep: 0, prev: null, tip: 0, lastUi: 0, banner: 0, glow: 0.5, xray: 1, lifted: 0, xrayUi: true, breath: 0, pump: 0 };
     const timing = liftTiming(curve);
     const proj = new THREE.Vector3();
     let raf;
@@ -220,7 +219,6 @@ export default function Exercise3D({ ex }) {
       if (anatomy) {
         anatomy.mesh.visible = st.xray > 0.02;
         if (anatomy.mesh.visible) poseAnatomy(anatomy, R, st.breath);
-        if (halo) halo.mesh.visible = anatomy.mesh.visible;
       }
       if ((st.xray > 0.5) !== st.xrayUi) { st.xrayUi = st.xray > 0.5; setXrayOn(st.xrayUi); }
       updateProps(R);
@@ -230,10 +228,9 @@ export default function Exercise3D({ ex }) {
       const load = (STAGE_LOAD[ph.stage] ?? 0.8) * (curve ? 0.45 + 0.55 * stress : 1);
       st.glow += (load - st.glow) * Math.min(1, dt / 180);
       if (body) body.uniforms.glow.value = st.glow * (0.85 + 0.15 * Math.sin(now / 260));
-      // Anatomy: the target muscle burns brighter where the resistance peaks.
-      amat.primary.emissiveIntensity = 0.12 + 0.7 * st.glow * (0.88 + 0.12 * Math.sin(now / 180));
-      amat.secondary.emissiveIntensity = 0.06 + 0.3 * st.glow;
-      haloLevel.value = st.xray * (0.25 + 0.95 * st.glow) * (0.9 + 0.1 * Math.sin(now / 140));
+      // Anatomy: the target muscle deepens a little with effort — no flicker, no glow.
+      amat.primary.emissiveIntensity = 0.04 + 0.16 * st.glow;
+      amat.secondary.emissiveIntensity = 0.02 + 0.06 * st.glow;
 
       if (ph.stage !== st.prev) {
         if (st.prev === 'lift') {
@@ -298,7 +295,6 @@ export default function Exercise3D({ ex }) {
       body?.material.dispose();
       cap?.dispose();
       Object.values(amat).forEach((m) => m.dispose());
-      halo?.dispose();
       backdrop.dispose();
       renderer.dispose();
       renderer.domElement.remove();
@@ -313,8 +309,8 @@ export default function Exercise3D({ ex }) {
   return (
     <div className="viewer">
       <div className="v-stage" ref={mount}>
-        <div className="v-layer" role="group" aria-label="Show skin or anatomy">
-          {[['skin', 'Skin'], ['anatomy', 'Anatomy']].map(([k, label2]) => (
+        <div className="v-layer" role="group" aria-label="Show muscles or skin">
+          {[['anatomy', 'Muscles'], ['skin', 'Skin']].map(([k, label2]) => (
             <button key={k} type="button" className={(k === 'anatomy') === xrayOn ? 'on' : ''} aria-pressed={(k === 'anatomy') === xrayOn} onClick={() => setLayer(k)}>{label2}</button>
           ))}
         </div>
@@ -361,8 +357,8 @@ export default function Exercise3D({ ex }) {
       </div>
       <p className={`v-cue ${stageCls}`} aria-live="off">{ui.cue || 'Get into position…'}</p>
       <div className="v-legend">
-        <span><i style={{ background: GLOW.primary }} />Target muscle</span>
-        <span><i style={{ background: GLOW.secondary }} />Supporting</span>
+        <span><i style={{ background: ATLAS.primary }} />Target muscle</span>
+        <span><i style={{ background: ATLAS.secondary }} />Supporting</span>
         {showPath && <span><i className="line" style={{ background: OVERLAY_COLOR.path }} />Bar path</span>}
         {showForces && curve && <span><i className="line thick" style={{ background: OVERLAY_COLOR.lever }} />Lever arm (stress)</span>}
         {showForces && <span><i className="line dashed" />Line of force</span>}

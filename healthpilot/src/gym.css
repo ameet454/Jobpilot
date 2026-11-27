@@ -225,14 +225,18 @@
 .v-mark.peak .v-dot { animation: vpeak 0.7s infinite; }
 @keyframes vpeak { 0% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.8); } 100% { box-shadow: 0 0 0 22px rgba(255, 59, 48, 0); } }
 
-/* Cinematic dark stage: glass chips with light text */
-.v-stage { background: radial-gradient(90% 70% at 50% 35%, #343b48 0%, #1a1e26 45%, #090b0e 100%); box-shadow: 0 10px 30px rgba(9, 11, 14, 0.25); }
-.v-stage .v-chip, .v-stage .v-phase, .v-stage .v-views, .v-stage .v-layer { background: rgba(22, 26, 33, 0.62); color: #e9eef5; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
-.v-stage .v-chip small { color: #9aa6b6; }
-.v-stage .v-views button, .v-stage .v-layer button { color: #aeb9c7; }
-.v-stage .v-views button.on { background: #f2f5f9; color: #0f141b; }
-.v-stage .v-layer button.on { background: var(--glow); color: #fff; }
-.v-stage .v-phase.hot { background: var(--glow); color: #fff; }
-.v-stage .v-phase.warm { background: var(--glow-2); color: #2a1600; }
-.v-stage .v-tag { background: rgba(250, 251, 252, 0.95); color: #0f141b; }
-.v-stage .v-loading { color: #aeb9c7; }
+/* Atlas stage: a clean white studio with light glass chips, in light and dark mode */
+.v-stage { background: radial-gradient(90% 70% at 50% 35%, #ffffff 0%, #f6f7f9 55%, #e7eaee 100%); box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06); }
+.v-stage .v-chip, .v-stage .v-phase, .v-stage .v-views, .v-stage .v-layer { background: rgba(255, 255, 255, 0.82); color: #0f172a; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), inset 0 0 0 1px rgba(15, 23, 42, 0.06); }
+.v-stage .v-chip small { color: #64748b; }
+.v-stage .v-views button, .v-stage .v-layer button { color: #64748b; }
+.v-stage .v-views button.on { background: #0f172a; color: #fff; }
+.v-stage .v-layer button.on { background: #0f172a; color: #fff; }
+.v-stage .v-phase.hot { background: #d0261c; color: #fff; }
+.v-stage .v-phase.warm { background: #f3c9c3; color: #5b1410; }
+.v-stage .v-tag { background: #fff; color: #0f172a; border-left-color: #d0261c; }
+.v-stage .v-mark.flip .v-tag { border-right-color: #d0261c; }
+.v-stage .v-dot { background: #d0261c; }
+.v-stage .v-progress.hot span { background: #d0261c; }
+.v-stage .v-progress.warm span { background: #eb9a8f; }
+.v-stage .v-loading { color: #64748b; }

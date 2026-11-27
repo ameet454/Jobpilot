@@ -86,7 +86,7 @@ export const HP_GLSL = `
           return normalize(abs(det) * n - grad); }`;
 
 /** In anatomy view the head, hands and feet stay solid, sculpted in the same clay as the muscles. */
-export const CLAY = '#d3ccc5';
+export const CLAY = '#b4bac3'; // atlas grey: matches the anatomy muscles (anatomyModel ATLAS.muscle)
 
 /**
  * The skin material. `uniforms.role[i]` is 2 for a target head, 1 for a helper,
@@ -316,6 +316,8 @@ export function buildClayCap(body) {
 /** 0 = solid skin, 1 = glass skin that shows the anatomy inside. */
 export function setXray(body, k) {
   body.uniforms.xray.value = k;
+  // Fully in muscle view the skin's glass rim would read as a milky outline: hide it.
+  body.mesh.visible = k < 0.98;
   body.material.depthWrite = k < 0.35;
   body.mesh.castShadow = k < 0.5;
   if (body.cap) body.cap.visible = k > 0.001;

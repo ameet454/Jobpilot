@@ -24,15 +24,16 @@ export function makeMaterials(dark) {
 
 let envCache = null;
 /** Soft studio light: an environment map plus one shadow-casting key light. */
-export function addStudio(renderer, scene, { shadows = true, dark = false, cinema = false } = {}) {
+export function addStudio(renderer, scene, { shadows = true, dark = false, cinema = false, atlas = false } = {}) {
   if (!envCache || envCache.renderer !== renderer) {
     const pmrem = new THREE.PMREMGenerator(renderer);
     envCache = { renderer, tex: pmrem.fromScene(new RoomEnvironment(), 0.04).texture };
     pmrem.dispose();
   }
   scene.environment = envCache.tex;
-  scene.environmentIntensity = cinema ? 0.32 : dark ? 0.55 : 0.7;
-  const key = new THREE.DirectionalLight('#fff1e2', cinema ? 2.3 : dark ? 1.6 : 1.9);
+  // Atlas: less ambient and a stronger key, so grey muscles keep their shape on white.
+  scene.environmentIntensity = atlas ? 0.42 : cinema ? 0.32 : dark ? 0.55 : 0.7;
+  const key = new THREE.DirectionalLight(atlas ? '#ffffff' : '#fff1e2', atlas ? 2.5 : cinema ? 2.3 : dark ? 1.6 : 1.9);
   key.position.set(140, 300, 200);
   if (shadows) {
     key.castShadow = true;
@@ -54,12 +55,13 @@ export function addStudio(renderer, scene, { shadows = true, dark = false, cinem
   return { key, rim };
 }
 
-/** Dark studio backdrop: a soft radial pool of light behind the athlete. */
-export function studioBackdrop() {
+/** Studio backdrop: a soft radial pool of light behind the athlete (`light`: clean white atlas studio). */
+export function studioBackdrop(light = false) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 512;
   const g = c.getContext('2d');
   const grad = g.createRadialGradient(256, 200, 10, 256, 230, 380);
-  grad.addColorStop(0, '#343b48'); grad.addColorStop(0.45, '#1a1e26'); grad.addColorStop(1, '#090b0e');
+  if (light) { grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.55, '#f6f7f9'); grad.addColorStop(1, '#e7eaee'); }
+  else { grad.addColorStop(0, '#343b48'); grad.addColorStop(0.45, '#1a1e26'); grad.addColorStop(1, '#090b0e'); }
   g.fillStyle = grad; g.fillRect(0, 0, 512, 512);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -308,7 +310,7 @@ export function defaultView(ex) {
     const supine = chest.f[1] > 0;
     if (supine === back) return { az: back ? 100 : 62, el: 6 }; // target underneath: look from low down
     // Pressing on a bench: from above the head end, over the plates, onto the chest.
-    if (f0.startsWith('chest')) return { az: 125, el: 38 };
+    if (f0.startsWith('chest')) return { az: 138, el: 46, zoom: 1.25 };
     return { az: back ? 115 : 65, el: 34 };
   }
   if (ex.view === 'front') return { az: back ? 160 : 14, el: 8 };

@@ -11,7 +11,7 @@
  * CC Attribution-Share Alike 2.1 Japan.
  */
 import * as THREE from 'three';
-import { boneFrames, CLAY, HP_GLSL } from './bodyModel.js';
+import { boneFrames, HP_GLSL } from './bodyModel.js';
 
 export const ANATOMY_CREDIT = 'Muscles and skeleton: BodyParts3D © The Database Center for Life Science, CC BY-SA 2.1 JP';
 
@@ -72,18 +72,19 @@ function muscleShader(mat, { swell = 0, fibre = 1, tendon = 1, key }) {
 }
 
 /**
- * Atlas-style colours on the dark stage: the figure in pale clay (muscles with their
- * fibres, ivory bone), the target muscle in vivid red, helpers in amber.
+ * Anatomy-atlas colours on a white studio: the figure in cool light grey (muscles with
+ * their fibres, ivory bone), the target muscle in solid red, helpers in soft rose.
  */
+export const ATLAS = { muscle: '#b4bac3', bone: '#eeeae2', primary: '#d0261c', secondary: '#eb9a8f', stabiliser: '#d6cfcd' };
 export function anatomyMaterials() {
   return {
-    muscle: muscleShader(new THREE.MeshPhysicalMaterial({ color: CLAY, roughness: 0.55, sheen: 0.35, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffffff') }), { key: 'rest', fibre: 0.8 }),
-    bone: new THREE.MeshPhysicalMaterial({ color: '#efe4cf', roughness: 0.45, clearcoat: 0.25, clearcoatRoughness: 0.5 }),
-    primary: muscleShader(new THREE.MeshPhysicalMaterial({ color: '#b8160f', emissive: '#e8140a', emissiveIntensity: 0.5, roughness: 0.38, sheen: 0.5, sheenRoughness: 0.4, sheenColor: new THREE.Color('#ffb4a6'), clearcoat: 0.3, clearcoatRoughness: 0.45 }), { key: 'primary', swell: 0.8, fibre: 1.2 }),
-    secondary: muscleShader(new THREE.MeshPhysicalMaterial({ color: '#e8862c', emissive: '#ff7a00', emissiveIntensity: 0.15, roughness: 0.45, sheen: 0.4, sheenColor: new THREE.Color('#ffe0b0') }), { key: 'secondary', swell: 0.3 }),
+    muscle: muscleShader(new THREE.MeshPhysicalMaterial({ color: ATLAS.muscle, roughness: 0.6, sheen: 0.3, sheenRoughness: 0.55, sheenColor: new THREE.Color('#ffffff') }), { key: 'rest', fibre: 0.8 }),
+    bone: new THREE.MeshPhysicalMaterial({ color: ATLAS.bone, roughness: 0.5, clearcoat: 0.15, clearcoatRoughness: 0.5 }),
+    primary: muscleShader(new THREE.MeshPhysicalMaterial({ color: ATLAS.primary, emissive: '#c4170e', emissiveIntensity: 0.1, roughness: 0.48, sheen: 0.35, sheenRoughness: 0.45, sheenColor: new THREE.Color('#ffc2b8') }), { key: 'primary', swell: 0.8, fibre: 1.2 }),
+    secondary: muscleShader(new THREE.MeshPhysicalMaterial({ color: ATLAS.secondary, emissive: '#e0705f', emissiveIntensity: 0.04, roughness: 0.52, sheen: 0.3, sheenColor: new THREE.Color('#ffe4de') }), { key: 'secondary', swell: 0.3 }),
     // Core muscles that only brace get a faint warm tint.
-    stabiliser: muscleShader(new THREE.MeshPhysicalMaterial({ color: '#e3c3a3', roughness: 0.5 }), { key: 'stab', fibre: 0.8 }),
-    veil: new THREE.MeshStandardMaterial({ color: CLAY, roughness: 0.5, transparent: true, opacity: 0.14, depthWrite: false }),
+    stabiliser: muscleShader(new THREE.MeshPhysicalMaterial({ color: ATLAS.stabiliser, roughness: 0.55 }), { key: 'stab', fibre: 0.8 }),
+    veil: new THREE.MeshStandardMaterial({ color: ATLAS.muscle, roughness: 0.5, transparent: true, opacity: 0.14, depthWrite: false }),
   };
 }
 
