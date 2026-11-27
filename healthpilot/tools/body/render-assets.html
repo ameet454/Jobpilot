@@ -14,6 +14,7 @@ import { buildBody, buildClayCap, loadBody, poseBody, setHands, setRoles, setXra
 import { anatomyMaterials, anatomyRole, buildAnatomy, loadAnatomy, poseAnatomy } from '/src/components/anatomyModel.js';
 import { seeThrough } from '/src/data/exercises.js';
 import { addFloor, addStudio, buildProps, defaultView, framing, makeMaterials } from '/src/components/scene3d.js';
+import { outlineGroup, outlineSkinned, outlineWidth } from '/src/components/outline3d.js';
 
 const only = new URLSearchParams(location.search).get('only');
 const log = (m) => { document.getElementById('log').textContent += m + '\n'; };
@@ -39,7 +40,7 @@ function cropToContent(src, w, h) {
   const out = document.createElement('canvas'); out.width = w; out.height = h;
   const og = out.getContext('2d');
   og.drawImage(c, x0, y0, bw, bh, (w - bw * k) / 2, (h - bh * k) / 2, bw * k, bh * k);
-  return outlined(out).toDataURL('image/webp', 0.92);
+  return out.toDataURL('image/webp', 0.92);
 }
 
 /** Illustration edge: a thin dark contour around the figure and equipment (alpha dilated by `r` px). */
@@ -66,7 +67,7 @@ function outlined(src, r = 2, color = '#3a4048') {
 
 /* ── Exercise thumbnails: atlas style — grey anatomy figure at the key pose, target red, helpers rose ── */
 const adata = await loadAnatomy();
-const THUMB_T = { deadlift: 0.15, 'barbell-row': 1, plank: 0.5, 'mountain-climber': 0 };
+const THUMB_T = { deadlift: 0.15, 'barbell-row': 1, plank: 0.5, 'mountain-climber': 0, 'bench-press': 0.3, 'db-bench-press': 0.3, 'incline-bench-press': 0.3, 'close-grip-bench': 0.3 };
 if (only !== 'map') {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -86,6 +87,11 @@ if (only !== 'map') {
     const an = buildAnatomy(adata, (g) => am[roleOf(g)]); scene.add(an.mesh);
     const group = new THREE.Group(); scene.add(group);
     const update = buildProps(group, ex, mat, ox);
+    // Ink lines, as in the 3-D coach: every muscle edge, the skin that shows, the equipment.
+    outlineWidth.value = (3.4 * 2 * Math.tan(Math.PI / 12)) / 1080;
+    scene.add(outlineSkinned(an.mesh, an.skeleton, { hideGroup: (i) => roleOf(adata[0].groups[i].group) === 'veil' }).mesh);
+    scene.add(outlineSkinned(body.mesh, body.skeleton, { keep: true }).mesh);
+    outlineGroup(group);
     const R = rig(ex, THUMB_T[ex.id] ?? 1, ox);
     poseBody(body, R); poseAnatomy(an, R); update(R);
     const cam = new THREE.PerspectiveCamera(30, 1440 / 1080, 1, 5000);
@@ -129,6 +135,10 @@ if (only !== 'thumbs') {
         const am = anatomyMaterials();
         const an = buildAnatomy(adata, (g) => (g === 'bone' ? am.bone : am.muscle)); scene.add(an.mesh);
         poseAnatomy(an, R);
+        // Ortho camera 400 away: line width (world) = uOutline × 400; aim for ~1.3 px of a 2·half-tall view.
+        outlineWidth.value = (1.3 * 2 * ((R.J.head[1] + 22) / 2 + 4)) / (H * 400);
+        scene.add(outlineSkinned(an.mesh, an.skeleton).mesh);
+        scene.add(outlineSkinned(body.mesh, body.skeleton, { keep: true }).mesh);
       }
       const top = R.J.head[1] + 22; const bottom = 0;
       const half = (top - bottom) / 2 + 4; const mid = (top + bottom) / 2;
@@ -139,7 +149,7 @@ if (only !== 'thumbs') {
       let url;
       if (pass === 'shade') {
         const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; c2.getContext('2d').drawImage(renderer.domElement, 0, 0);
-        url = outlined(c2, 1).toDataURL('image/webp', 0.92);
+        url = c2.toDataURL('image/webp', 0.92);
       } else url = renderer.domElement.toDataURL('image/png');
       show(url, 150);
       await save(`body/map-${view}-${pass}.${pass === 'shade' ? 'webp' : 'png'}`, url);

@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Pause, Play, Rabbit, Route, Snail, Volume2, VolumeX, Weight } from 'lucide-react';
 import { repPhase, STAGE_LOAD } from '../lib/pose.js';
-import { headLabel, headRole, seeThrough } from '../data/exercises.js';
+import { headRole, seeThrough } from '../data/exercises.js';
 import { cuesFor } from '../data/coaching.js';
 import ExerciseFigure from './ExerciseFigure.jsx';
 import { BODY_CREDIT, bodyAnchor, buildBody, buildClayCap, loadBody, poseBody, setHands, setPump, setRoles, setXray } from './bodyModel.js';
 import { ANATOMY_CREDIT, anatomyMaterials, ATLAS, anatomyPump, anatomyRole, buildAnatomy, loadAnatomy, poseAnatomy } from './anatomyModel.js';
 import { addFloor, addStudio, buildProps, defaultView, fitView, framing, makeMaterials, studioBackdrop } from './scene3d.js';
 import { buildOverlays, OVERLAY_COLOR } from './overlays3d.js';
+import { outlineGroup, outlineSkinned, outlineWidth } from './outline3d.js';
 import { liftTiming, stressCurve, stressSummary } from '../lib/biomech.js';
 import { JOINT_LABEL } from '../lib/rig3d.js';
 
@@ -84,13 +85,14 @@ export default function Exercise3D({ ex }) {
     const scene = new THREE.Scene();
     const backdrop = studioBackdrop(true);
     scene.background = backdrop;
-    addStudio(renderer, scene, { shadows: !LOW_END, atlas: true });
+    const lights = addStudio(renderer, scene, { shadows: !LOW_END, atlas: true });
+    // Illustration light (same as the thumbnails): little ambient, a strong key from the front-left.
+    scene.environmentIntensity = 0.26; lights.key.intensity = 3.1; lights.key.position.set(180, 320, 160); lights.rim.intensity = 0.9;
     const mat = makeMaterials(false);
     const { ox } = framing(ex);
     if (!ex.noFloor) addFloor(scene, mat);
     const dv = defaultView(ex);
     const fit = fitView(ex, ox, dv.az, dv.el, 30);
-    if (dv.zoom) fit.dist *= dv.zoom; // steep views need room for the plates
 
     const camera = new THREE.PerspectiveCamera(30, 1, 1, 5000);
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -103,6 +105,8 @@ export default function Exercise3D({ ex }) {
     const group = new THREE.Group(); scene.add(group);
     let body = null;
     let cap = null;
+    let capInk = null;
+    let anatomyInk = null;
     let disposed = false;
     loadBody()
       .then((data) => {
@@ -113,6 +117,8 @@ export default function Exercise3D({ ex }) {
         group.add(body.mesh);
         cap = buildClayCap(body);
         group.add(cap.mesh);
+        capInk = outlineSkinned(body.mesh, body.skeleton, { keep: true });
+        group.add(capInk.mesh);
         setLoading(false);
       })
       .catch(() => { if (!disposed) setFailed(true); });
@@ -125,10 +131,15 @@ export default function Exercise3D({ ex }) {
         anatomy = buildAnatomy(data, (g) => amat[anatomyRole(ex, g, headRole, seeThrough)]);
         anatomy.mesh.visible = false;
         group.add(anatomy.mesh);
+        // Ink lines around every muscle, like an anatomy illustration (none on see-through muscles).
+        anatomyInk = outlineSkinned(anatomy.mesh, anatomy.skeleton, { hideGroup: (i) => anatomyRole(ex, data[0].groups[i].group, headRole, seeThrough) === 'veil' });
+        anatomyInk.mesh.visible = false;
+        group.add(anatomyInk.mesh);
         // No glow halo: a plain red muscle reads cleaner on the white studio.
       })
       .catch(() => {}); // the skin view still works without it
     const updateProps = buildProps(group, ex, mat, ox);
+    const disposeInk = outlineGroup(group); // the equipment (the body loads later and is lined separately)
     const overlays = buildOverlays(scene, ex, ox, { dark: false });
     const curveAt = (t) => {
       if (!curve) return 1;
@@ -159,6 +170,7 @@ export default function Exercise3D({ ex }) {
       // The stage takes the athlete's shape: tall for standing moves, wider for lying ones.
       const w = el.clientWidth; const h = Math.round(Math.min(580, Math.max(300, w * fit.shape)));
       renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+      outlineWidth.value = (1.6 * 2 * Math.tan((camera.fov * Math.PI) / 360)) / h; // ≈1.6 px lines
     };
     resize();
     const ro = new ResizeObserver(resize); ro.observe(el);
@@ -219,7 +231,9 @@ export default function Exercise3D({ ex }) {
       if (anatomy) {
         anatomy.mesh.visible = st.xray > 0.02;
         if (anatomy.mesh.visible) poseAnatomy(anatomy, R, st.breath);
+        if (anatomyInk) anatomyInk.mesh.visible = anatomy.mesh.visible && st.xray > 0.6;
       }
+      if (capInk && cap) capInk.mesh.visible = cap.mesh.visible && st.xray > 0.6;
       if ((st.xray > 0.5) !== st.xrayUi) { st.xrayUi = st.xray > 0.5; setXrayOn(st.xrayUi); }
       updateProps(R);
 
@@ -294,6 +308,9 @@ export default function Exercise3D({ ex }) {
       Object.values(mat).forEach((m) => m.dispose());
       body?.material.dispose();
       cap?.dispose();
+      capInk?.dispose();
+      anatomyInk?.dispose();
+      disposeInk();
       Object.values(amat).forEach((m) => m.dispose());
       backdrop.dispose();
       renderer.dispose();
@@ -309,11 +326,6 @@ export default function Exercise3D({ ex }) {
   return (
     <div className="viewer">
       <div className="v-stage" ref={mount}>
-        <div className="v-layer" role="group" aria-label="Show muscles or skin">
-          {[['anatomy', 'Muscles'], ['skin', 'Skin']].map(([k, label2]) => (
-            <button key={k} type="button" className={(k === 'anatomy') === xrayOn ? 'on' : ''} aria-pressed={(k === 'anatomy') === xrayOn} onClick={() => setLayer(k)}>{label2}</button>
-          ))}
-        </div>
         <div className="v-top">
           <span className="v-chip"><small>Rep</small> <b>{ui.rep || '–'}</b><small>/{REPS}</small></span>
           {ui.stage && (
@@ -321,10 +333,6 @@ export default function Exercise3D({ ex }) {
               {STAGE_TITLE[ui.stage]}<i>{ui.left.toFixed(1)}s</i>
             </span>
           )}
-        </div>
-        <div className="v-mark" ref={label} aria-hidden="true">
-          <span className="v-dot" />
-          <span className="v-tag">{headLabel(ex.focus[0])}</span>
         </div>
         {ui.done && <div className="v-banner">Set complete — rest 60–90 s</div>}
         {loading && <div className="v-loading"><span className="spinner" />Loading 3-D coach…</div>}
@@ -348,6 +356,11 @@ export default function Exercise3D({ ex }) {
           {voice ? <Volume2 size={18} /> : <VolumeX size={18} />}
         </button>
         <span className="grow" />
+        <div className="v-seg" role="group" aria-label="Show muscles or skin">
+          {[['anatomy', 'Muscles'], ['skin', 'Skin']].map(([k, label2]) => (
+            <button key={k} type="button" className={(k === 'anatomy') === xrayOn ? 'on' : ''} aria-pressed={(k === 'anatomy') === xrayOn} onClick={() => setLayer(k)}>{label2}</button>
+          ))}
+        </div>
         <button type="button" className={`v-btn ${showPath ? 'on' : ''}`} aria-pressed={showPath} onClick={() => setShowPath((x) => !x)}>
           <Route size={17} /><span>Path</span>
         </button>

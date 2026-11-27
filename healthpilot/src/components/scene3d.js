@@ -92,6 +92,11 @@ export function fitView(ex, ox, az, el, fovDeg = 30, aspect = 0.8) {
     // Joints, the head top, the floor under the hips, and the ends of whatever is held.
     pts.push(...Object.values(R.J), v.add(R.J.head, [0, 24, 0]), [R.J.hip[0], 0, R.J.hip[2]],
       v.add(R.J.grip1, [0, 0, 14]), v.add(R.J['grip-1'], [0, 0, -14]), v.add(R.J.grip1, [0, 8, 0]), v.add(R.J['grip-1'], [0, 8, 0]));
+    // A barbell held in the hands reaches well past them: keep both plates in frame.
+    if (ex.props?.some((p) => p.t === 'barbell' && (p.at === 'hand' || !p.at))) {
+      const c = v.lerp(R.J.grip1, R.J['grip-1'], 0.5);
+      for (const z of [-68, 68]) for (const dy of [-20, 20]) pts.push(v.add(c, [0, dy, z]));
+    }
   }
   const a = (az * Math.PI) / 180; const e = (el * Math.PI) / 180;
   const fwd = [-Math.cos(e) * Math.cos(a), -Math.sin(e), -Math.cos(e) * Math.sin(a)];
@@ -309,13 +314,14 @@ export function defaultView(ex) {
     const chest = rig(ex, 0, 0).bones.find((b) => b.key === 'chest');
     const supine = chest.f[1] > 0;
     if (supine === back) return { az: back ? 100 : 62, el: 6 }; // target underneath: look from low down
-    // Pressing on a bench: from above the head end, over the plates, onto the chest.
-    if (f0.startsWith('chest')) return { az: 138, el: 46, zoom: 1.25 };
-    return { az: back ? 115 : 65, el: 34 };
+    // Illustration angle: from the side at the foot end, a little above — the whole body,
+    // the bench and both plates in view, the working muscles facing the camera.
+    if (f0.startsWith('chest')) return { az: 60, el: 22 };
+    return { az: back ? 115 : 62, el: 24 };
   }
-  if (ex.view === 'front') return { az: back ? 160 : 14, el: 8 };
+  if (ex.view === 'front') return { az: back ? 160 : 14, el: 10 };
   // Three-quarter views: far enough round to see the target muscle face-on, close enough
   // to the side to read the movement.
   const AZ = { biceps: 40, chest: 48, quads: 50, abs: 50, shoulders: 45, rear: 135, calves: 130, lats: 138, traps: 145, triceps: 125, glutes: 128, hamstrings: 128, lowerback: 122 };
-  return { az: AZ[f0 === 'shoulders.rear' ? 'rear' : f0.split('.')[0]] ?? (back ? 130 : 58), el: 8 };
+  return { az: AZ[f0 === 'shoulders.rear' ? 'rear' : f0.split('.')[0]] ?? (back ? 130 : 58), el: 12 };
 }
