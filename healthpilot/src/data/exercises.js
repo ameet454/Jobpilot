@@ -62,8 +62,8 @@ export const EXERCISES = [
     breathe: 'In on the way down, out as you press.',
     alts: ['incline-bench-press', 'bench-press', 'cable-fly'],
     props: [{ t: 'line', pts: [[143.7, 212.3], [79.7, 148.3]], w: 9 }, { t: 'line', pts: [[140, 215], [194, 215]], w: 9 }, { t: 'line', pts: [[160, 219], [160, 240]], w: 6 }, { t: 'dumbbell', at: 'hand' }],
-    A: { at: [160, 190], torso: -135, head: 10, ua: -100, fa: -95, th: 0, sh: 90, foot: 0 },
-    B: { at: [160, 190], torso: -135, head: 10, ua: 100, fa: -80, th: 0, sh: 90, foot: 0 },
+    A: { at: [160, 190], torso: -135, head: 10, ua: -55, fa: -65, th: 0, sh: 90, foot: 0 },
+    B: { at: [160, 190], torso: -135, head: 10, ua: 83, fa: -45, th: 0, sh: 90, foot: 0 },
   },
   {
     id: 'push-up', name: 'Push-up', equipment: 'Bodyweight', level: 'Beginner',
@@ -133,8 +133,8 @@ export const EXERCISES = [
     breathe: 'In as you lower, out as you press.',
     alts: ['incline-db-press', 'bench-press', 'db-shoulder-press'],
     props: [{ t: 'line', pts: [[143.7, 212.3], [79.7, 148.3]], w: 9 }, { t: 'line', pts: [[140, 215], [194, 215]], w: 9 }, { t: 'line', pts: [[160, 219], [160, 240]], w: 6 }, { t: 'barbell', at: 'hand' }],
-    A: { at: [160, 190], torso: -135, head: 10, ua: -100, fa: -95, th: 0, sh: 90, foot: 0 },
-    B: { at: [160, 190], torso: -135, head: 10, ua: 95, fa: -75, th: 0, sh: 90, foot: 0 },
+    A: { at: [160, 190], torso: -135, head: 10, ua: -55, fa: -65, th: 0, sh: 90, foot: 0 },
+    B: { at: [160, 190], torso: -135, head: 10, ua: 83, fa: -45, th: 0, sh: 90, foot: 0 },
   },
   {
     id: 'decline-bench-press', name: 'Decline Barbell Press', equipment: 'Barbell + decline bench', level: 'Intermediate',
@@ -325,8 +325,8 @@ export const EXERCISES = [
     breathe: 'Out as you row, in as you lower.',
     alts: ['barbell-row', 'seated-cable-row', 't-bar-row'],
     props: [{ t: 'line', pts: [[56, 211], [190, 211]], w: 10, z: -16 }, { t: 'line', pts: [[70, 215], [70, 240]], w: 6, z: -16 }, { t: 'line', pts: [[180, 215], [180, 240]], w: 6, z: -16 }, { t: 'dumbbell', at: 'hand', one: true }],
-    A: { anchor: 'ankle', at: [120, 236], torso: -20, head: 0, ua: 90, fa: 90, th: 75, sh: 95, foot: 0, ua2: 90, fa2: 90, th2: 90, sh2: 180, foot2: 180 },
-    B: { anchor: 'ankle', at: [120, 236], torso: -20, head: 0, ua: 195, fa: 95, th: 75, sh: 95, foot: 0, ua2: 90, fa2: 90, th2: 90, sh2: 180, foot2: 180 },
+    A: { anchor: 'ankle', at: [120, 236], torso: -20, head: 0, ua: 90, fa: 90, th: 75, sh: 95, foot: 0, ua2: 90, fa2: 90, th2: 90, sh2: 180, foot2: 180, grip: 34, grip2: 29 },
+    B: { anchor: 'ankle', at: [120, 236], torso: -20, head: 0, ua: 185, fa: 95, th: 75, sh: 95, foot: 0, ua2: 90, fa2: 90, th2: 90, sh2: 180, foot2: 180, grip: 34, grip2: 29 },
   },
   {
     id: 'chin-up', name: 'Chin-up', equipment: 'Pull-up bar', level: 'Intermediate',
@@ -516,8 +516,8 @@ export const EXERCISES = [
     breathe: 'Out as you shrug, in as you lower.',
     alts: ['upright-row', 'face-pull'],
     props: [{ t: 'dumbbell', at: 'hand' }, { t: 'dumbbell', at: 'handL' }],
-    A: { at: [150, 133], torso: -90, ua: 80, fa: 84, th: 92, sh: 90 },
-    B: { at: [150, 133], torso: -90, ua: 80, fa: 84, th: 92, sh: 90, shrug: 26 },
+    A: { at: [150, 133], torso: -90, ua: 72, fa: 76, th: 92, sh: 90 },
+    B: { at: [150, 133], torso: -90, ua: 72, fa: 76, th: 92, sh: 90, shrug: 26 },
   },
   {
     id: 'front-raise', name: 'Dumbbell Front Raise', equipment: 'Dumbbells', level: 'Beginner',

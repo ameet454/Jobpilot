@@ -3,7 +3,7 @@
 // SkinnedMesh). Used by tests/body-clash.test.js and clash-report.mjs.
 import { readFileSync } from 'node:fs';
 import { EXERCISE_BY_ID } from '../../src/data/exercises.js';
-import { FLOOR_Y, rig, v } from '../../src/lib/rig3d.js';
+import { DUMBBELL, DUMBBELL_HALF, dumbbellAt, FLOOR_Y, rig, v } from '../../src/lib/rig3d.js';
 import { boneFrames, unpackBody } from '../../src/components/bodyModel.js';
 
 const meta = JSON.parse(readFileSync(new URL('../../public/body/body.json', import.meta.url)));
@@ -112,6 +112,34 @@ export function propClashes(ex, S, ox) {
   return out;
 }
 
+/** Hands holding a dumbbell, as scene3d.js draws them (1 right, -1 left; goblet `mid` excluded). */
+export function dumbbellHands(ex) {
+  const out = [];
+  for (const p of ex.props || []) {
+    if (p.t !== 'dumbbell' || p.mid) continue;
+    out.push(...(ex.view === 'front' ? [p.at === 'handL' ? -1 : 1] : p.one ? [1] : [1, -1]));
+  }
+  return out;
+}
+const boneOf = Array.from({ length: n }, (_, i) => {
+  let best = 0; for (let k = 1; k < 4; k += 1) if (D.skinWeight[i * 4 + k] > D.skinWeight[i * 4 + best]) best = k;
+  return meta.bones[D.skinIndex[i * 4 + best]];
+});
+/** Skin vertices inside each dumbbell's plates, per body bone: { bone: count }. */
+export function dumbbellClashes(ex, R, S) {
+  const out = {};
+  for (const s of dumbbellHands(ex)) {
+    const { c, ax } = dumbbellAt(R, s);
+    for (let i = 0; i < n; i += 1) {
+      const d = [S[i * 3] - c[0], S[i * 3 + 1] - c[1], S[i * 3 + 2] - c[2]];
+      const along = v.dot(d, ax);
+      if (Math.abs(along) < DUMBBELL.inner || Math.abs(along) > DUMBBELL_HALF) continue;
+      if (v.len(v.sub(d, v.mul(ax, along))) < DUMBBELL.plateR) out[boneOf[i]] = (out[boneOf[i]] || 0) + 1;
+    }
+  }
+  return out;
+}
+
 export function centreX(ex) {
   if (ex.view === 'front') return 150;
   const xs = []; for (const t of [0, 0.5, 1]) xs.push(...Object.values(rig(ex, t, 0).J).map((p) => p[0]));
@@ -125,13 +153,14 @@ export const BASE = STANDING;
 /** Worst body overlap above baseline, deepest equipment cut and floor sink over one rep. */
 export function analyse(ex, steps = 10) {
   const ox = centreX(ex);
-  const worst = {}; const props = {}; let floor = { depth: 0, t: 0 };
+  const worst = {}; const props = {}; const dumbbells = {}; let floor = { depth: 0, t: 0 };
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps; const R = rig(ex, t, ox); const S = skin(R, ex.hands === 'flat');
     for (const [k, c] of Object.entries(clashes(R, S))) { const x = c - (BASE[k] || 0); if (!worst[k] || worst[k].c < x) worst[k] = { c: x, t }; }
+    for (const [k, c] of Object.entries(dumbbellClashes(ex, R, S))) if (!dumbbells[k] || dumbbells[k].c < c) dumbbells[k] = { c, t };
     for (const pc of propClashes(ex, S, ox)) { const k = `${pc.prop}.${pc.seg}`; if (!props[k] || props[k].depth < pc.depth) props[k] = { ...pc, t }; }
     if (!ex.noFloor) { const d = floorDepth(S); if (d > floor.depth) floor = { depth: +d.toFixed(1), t }; }
   }
-  return { body: worst, props, floor };
+  return { body: worst, props, dumbbells, floor };
 }
 export { meta };

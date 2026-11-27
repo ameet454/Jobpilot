@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { BACK_MUSCLES, backBarPoint, FLOOR_Y, rig, v } from '../lib/rig3d.js';
+import { BACK_MUSCLES, backBarPoint, DUMBBELL, dumbbellAt, FLOOR_Y, rig, v } from '../lib/rig3d.js';
 
 /* ── Materials ────────────────────────────────────────────────────────── */
 export function makeMaterials(dark) {
@@ -160,12 +160,15 @@ function barbell(mat, plateR, halfLen = 82) {
 /** Dumbbell along local Z (the handle runs through the fist). */
 function dumbbell(mat) {
   const g = new THREE.Group();
-  const h = new THREE.Mesh(cyl(1.25), mat.knurl); h.rotation.x = Math.PI / 2; h.scale.y = 12; g.add(h);
+  const { inner, plateR, plates, cap: capW } = DUMBBELL;
+  const h = new THREE.Mesh(cyl(1.25), mat.knurl); h.rotation.x = Math.PI / 2; h.scale.y = 2 * inner; g.add(h);
   for (const z of [-1, 1]) {
-    for (const [k, r] of [[0, 6.2], [1, 5.4]]) {
-      const p = new THREE.Mesh(plateGeometry(r, 2.6), mat.plate); p.rotation.x = Math.PI / 2; p.position.z = z * (7.4 + k * 2.6); g.add(p);
-    }
-    const cap = new THREE.Mesh(cyl(1.8), mat.chrome); cap.rotation.x = Math.PI / 2; cap.scale.y = 1.6; cap.position.z = z * 11.8; g.add(cap);
+    let at = inner;
+    plates.forEach((w, k) => {
+      const p = new THREE.Mesh(plateGeometry(k ? plateR * 0.87 : plateR, w), mat.plate); p.rotation.x = Math.PI / 2; p.position.z = z * (at + w / 2); g.add(p);
+      at += w;
+    });
+    const cap = new THREE.Mesh(cyl(1.8), mat.chrome); cap.rotation.x = Math.PI / 2; cap.scale.y = capW; cap.position.z = z * (at + capW / 2); g.add(cap);
   }
   g.traverse((o) => { o.castShadow = true; });
   return g;
@@ -243,8 +246,9 @@ export function buildProps(group, ex, mat, ox) {
         if (s === 0) g.rotation.x = Math.PI / 2; // goblet: held upright against the chest
         updates.push((R) => {
           if (s === 0) { g.position.set(...mid(R)); return; }
-          g.position.set(...R.J[`grip${s}`]);
-          alignZ(g, R.axes[`grip${s}`]);
+          const { c, ax } = dumbbellAt(R, s);
+          g.position.set(...c);
+          alignZ(g, ax);
         });
       }
     } else if (p.t === 'grip') {

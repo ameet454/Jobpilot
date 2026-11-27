@@ -12,11 +12,29 @@ import { blendPose, frontJoints, LEN, motionPlan, motionPose, solvePose, WAIST }
 export const FLOOR_Y = 241;
 // Fist centre relative to the wrist, in the forearm's frame [along, front, side], from tools/body/build_body.py.
 export const GRIP = [11.5, 1.3, -3];
+/*
+ * Dumbbell shape, in the units of the grip axis. The closed fist spans about
+ * -9.9..+5.3 along that axis from the grip point (thumb side negative on the right
+ * hand), so the dumbbell is centred 2.3 towards the thumb and its plates start
+ * 8.8 out: the fist sits between them with a finger's gap on each side.
+ */
+export const DUMBBELL = { shift: -2.3, inner: 8.8, plateR: 6.2, plates: [2.6, 2.6], cap: 1.6 };
+/** Outer reach of the dumbbell from its centre along the handle. */
+export const DUMBBELL_HALF = DUMBBELL.inner + DUMBBELL.plates[0] + DUMBBELL.plates[1] + DUMBBELL.cap;
+/** Centre and handle axis of the dumbbell in hand `s` (1 = right, -1 = left). */
+export function dumbbellAt(R, s) {
+  let ax = v.norm(R.axes[`grip${s}`]);
+  // Palms forward or back (handle across the body): lifters keep the handle level
+  // through the rep instead of letting it roll with the forearm.
+  if (R.view !== 'front' && Math.abs(ax[2]) > 0.7) ax = [0, 0, Math.sign(ax[2])];
+  return { c: v.add(R.J[`grip${s}`], v.mul(ax, DUMBBELL.shift * s)), ax };
+}
 // Half-widths measured from the BodyParts3D skeleton (same scale as pose.js LEN).
 const Z_SHOULDER = 22;
 const Z_HIP = 9;
 const Z_KNEE = 10;
 const Z_ANKLE = 9;
+const DB_OUT = 8; // extra hand half-width for a dumbbell hanging beside the thigh
 
 /* tiny vector helpers on [x, y, z] */
 export const v = {
@@ -218,6 +236,7 @@ export function rig(ex, t, ox = 150) {
   const p = motionPose(ex, t);
   const W = (pt, z) => [pt[0] - ox, FLOOR_Y - pt[1], z];
   const J = {};
+  const dbPair = ex.view !== 'front' && (ex.props || []).some((pr) => pr.t === 'dumbbell' && !pr.one && !pr.mid);
   const hint = {}; // front direction per limb bone, e.g. hint['ua1']
   let lowerF; let upperF;
 
@@ -259,6 +278,12 @@ export function rig(ex, t, ox = 150) {
       // `grip` overrides the hand half-width (sumo deadlift: hands inside the knees).
       J[`elbow${s}`] = W(src.elbow, s * (((s < 0 ? p.grip2 : null) ?? p.grip) ? (Z_SHOULDER + ((s < 0 ? p.grip2 : null) ?? p.grip)) / 2 : Z_SHOULDER + 4));
       J[`hand${s}`] = W(src.hand, s * ((s < 0 ? p.grip2 : null) ?? p.grip ?? Z_SHOULDER + 7));
+      // A dumbbell hanging beside the leg: carry it a little out so the inner plate
+      // clears the thigh instead of sinking into it (fades in below hip height).
+      if (dbPair && ((s < 0 ? p.grip2 : null) ?? p.grip) == null) {
+        const low = Math.max(0, Math.min(1, (J.hip[1] + 30 - J[`hand${s}`][1]) / 30));
+        J[`hand${s}`][2] += s * DB_OUT * low;
+      }
       J[`hip${s}`] = W(j.hip, s * Z_HIP);
       J[`knee${s}`] = W(src.knee, s * (Z_KNEE * wide + kneesOut));
       J[`ankle${s}`] = W(src.ankle, s * Z_ANKLE * wide * (wide > 1 ? 1.15 : 1));
@@ -364,7 +389,7 @@ export function rig(ex, t, ox = 150) {
     J[`grip${s}`] = v.add(v.add(v.add(fa.b, v.mul(fa.u, GRIP[0])), v.mul(fa.f, GRIP[1])), v.mul(fa.l, GRIP[2] * s));
     axes[`grip${s}`] = fa.l;
   }
-  return { J, bones, axes };
+  return { J, bones, axes, view: ex.view || 'side' };
 }
 
 /*
