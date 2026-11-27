@@ -41,7 +41,8 @@ NEW="${NAMES_IN[0]}"; EXTRA=("${NAMES_IN[@]:1}")
 [ "$(id -u)" -eq 0 ] || die "Run as root (or with sudo)."
 command -v nginx >/dev/null || die "nginx is not installed on this server, so this script does not fit it. Send Claude: ss -ltnp | grep -E ':(80|443) '"
 command -v certbot >/dev/null || die "certbot is missing. Install it with: apt-get install -y certbot python3-certbot-nginx"
-certbot plugins 2>/dev/null | grep -qE '^\* nginx' || die "certbot's nginx plugin is missing. Install it with: apt-get install -y python3-certbot-nginx"
+PLUGINS="$(certbot plugins 2>/dev/null || true)"
+case "$PLUGINS" in *"* nginx"*) ;; *) die "certbot's nginx plugin is missing. Install it with: apt-get install -y python3-certbot-nginx" ;; esac
 NGX="${NGINX_DIR:-/etc/nginx}"; AVAIL="$NGX/sites-available"; ENABLED="$NGX/sites-enabled"
 [ -d "$AVAIL" ] && [ -d "$ENABLED" ] || die "nginx has no sites-available/sites-enabled folders here. Send Claude: nginx -T | grep -nE 'server_name|root|include'"
 MARK='# written by change-domain.sh'
@@ -249,15 +250,10 @@ NGINX
 fi
 
 # ── 3. www and extra domains redirect to the main domain ────────────────────
-WANT_SET="$(printf '%s
-' "${ALIASES[@]}" | sort -u | tr '
-' ' ')"
+WANT_SET="$(printf '%s\n' "${ALIASES[@]}" | sort -u | tr '\n' ' ')"
 HAVE_SET=""
 if [ -e "$ENABLED/$NEW-redirects" ] && grep -q 'ssl_certificate' "$REDIR" 2>/dev/null; then
-  HAVE_SET="$(grep -m1 -E '^[[:space:]]*server_name[[:space:]]' "$REDIR" | sed -E 's/^[[:space:]]*server_name[[:space:]]+//; s/;.*//' | tr ' 	' '
-
-' | grep . | sort -u | tr '
-' ' ' || true)"
+  HAVE_SET="$(grep -m1 -E '^[[:space:]]*server_name[[:space:]]' "$REDIR" | sed -E 's/^[[:space:]]*server_name[[:space:]]+//; s/;.*//' | tr ' \t' '\n\n' | grep . | sort -u | tr '\n' ' ' || true)"
 fi
 if [ "${#ALIASES[@]}" -gt 0 ] && [ "$WANT_SET" = "$HAVE_SET" ]; then
   c_ok "${ALIASES[*]} already redirect to https://$NEW"
@@ -292,17 +288,25 @@ if https_ok "$NEW" && same_app "$NEW"; then c_ok "https://$NEW → the app, vali
 else FAIL=1; c_warn "https://$NEW → not the app with a valid certificate"; fi
 for h in "${ALIASES[@]}"; do
   r="$(curl -sk --noproxy '*' --max-time 10 --resolve "$h:443:127.0.0.1" -o /dev/null -w '%{http_code} %{redirect_url}' "https://$h/" || true)"
-  case "$r" in 301\ https://$NEW/*) c_ok "https://$h → https://$NEW" ;; *) c_warn "https://$h → $r" ;; esac
+  case "$r" in 301\ https://$NEW/*) c_ok "https://$h → https://$NEW" ;; *) FAIL=1; c_warn "https://$h → $r (no working HTTPS redirect yet)" ;; esac
 done
-if [ -n "$MOVE_OLD" ]; then for h in $OLD_NAMES; do
-  if curl -sk --noproxy '*' --max-time 10 --resolve "$h:443:127.0.0.1" "https://$h/" | grep -q 'name="thaalify-moved"'; then c_ok "https://$h → \"we've moved\" page"
-  else FAIL=1; c_warn "https://$h → not the \"we've moved\" page"; fi
-done; fi
+# The old names: from this run, or from a "moved" site an earlier run wrote (so a re-run checks them too).
+CHECK_OLD="$OLD_NAMES"
+if [ -z "$MOVE_OLD" ]; then
+  CHECK_OLD=""
+  for f in "$ENABLED"/*-moved; do
+    [ -f "$f" ] && grep -q "$MARK" "$f" || continue
+    CHECK_OLD="$CHECK_OLD $(grep -m1 -E '^[[:space:]]*server_name[[:space:]]' "$f" | sed -E 's/^[[:space:]]*server_name[[:space:]]+//; s/;.*//' || true)"
+  done
+fi
+for h in $CHECK_OLD; do
+  body="$(curl -sk --noproxy '*' --max-time 10 --resolve "$h:443:127.0.0.1" "https://$h/" 2>/dev/null || true)"
+  case "$body" in *'name="thaalify-moved"'*) c_ok "https://$h → \"we've moved\" page" ;; *) FAIL=1; c_warn "https://$h → not the \"we've moved\" page" ;; esac
+done
 for s in "${SKIPPED[@]}"; do c_warn "Not set up: ${s%%:*} (${s#*: }). Fix its DNS, then run this command again."; done
 echo "─────────────────────────────────────────"
 if [ -n "$FAIL" ]; then
-  printf '[31m✘ Not finished: see the warnings above. Fix them, then run the same command again (it is safe to repeat).[0m
-'
+  printf '\033[31m✘ Not finished: see the warnings above. Fix them, then run the same command again (it is safe to repeat).\033[0m\n'
 else
   c_ok "Done. Open https://$NEW"
 fi

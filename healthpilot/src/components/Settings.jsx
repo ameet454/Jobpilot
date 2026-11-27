@@ -52,7 +52,9 @@ export default function Settings({ onClose }) {
   const readBefore = () => { try { const raw = localStorage.getItem(BEFORE_KEY); return raw ? { raw, s: summarize(JSON.parse(raw)) } : null; } catch { return null; } };
   const [before, setBefore] = useState(readBefore);
   const undo = () => {
-    if (!before) return;
+    const current = readBefore(); // re-read: another tab may have deleted or replaced the copy
+    if (!current) { setBefore(null); return; }
+    const before = current;
     const what = before.s.count ? `${before.s.count} days of logs, latest ${prettyDate(before.s.last)}` : 'your earlier profile and settings';
     if (!confirm(`Put back the data from before the last restore or move (${what})? What is on this device now is replaced.`)) return;
     try {
@@ -85,7 +87,11 @@ export default function Settings({ onClose }) {
           {before && <button className="btn sm" onClick={undo}>↩️ Undo last restore</button>}
         </div>
         {msg && <p className="small">{msg}</p>}
-        <button className="btn danger sm" onClick={() => { if (confirm('Delete all Thaalify data on this device? This cannot be undone.')) dispatch({ type: 'RESET' }); }}>
+        <button className="btn danger sm" onClick={() => {
+          if (!confirm('Delete all Thaalify data on this device? This cannot be undone.')) return;
+          try { localStorage.removeItem(BEFORE_KEY); } catch { /* blocked */ } // the undo copy is data too
+          dispatch({ type: 'RESET' });
+        }}>
           Delete all data
         </button>
       </Card>
