@@ -46,18 +46,24 @@ NGX="${NGINX_DIR:-/etc/nginx}"; AVAIL="$NGX/sites-available"; ENABLED="$NGX/site
 [ -d "$AVAIL" ] && [ -d "$ENABLED" ] || die "nginx has no sites-available/sites-enabled folders here. Send Claude: nginx -T | grep -nE 'server_name|root|include'"
 MARK='# written by change-domain.sh'
 STAMP="$(date +%Y%m%d-%H%M%S)"
-LISTEN6=""; [ -s /proc/net/if_inet6 ] && LISTEN6=1
 
 # ── This server's addresses, and where each name points ─────────────────────
 MY4="$( (hostname -I 2>/dev/null; curl -4 -s --max-time 5 https://api.ipify.org 2>/dev/null || true) | tr ' ' '\n' | grep -E '^[0-9]+(\.[0-9]+){3}$' | sort -u | tr '\n' ' ' || true)"
 MY6="$( (hostname -I 2>/dev/null; curl -6 -s --max-time 5 https://api64.ipify.org 2>/dev/null || true) | tr ' ' '\n' | grep ':' | sort -u | tr '\n' ' ' || true)"
-PUB4="$(curl -4 -s --max-time 5 https://api.ipify.org 2>/dev/null || printf '%s' "$MY4" | awk '{print $NF}')"
+# Listen on IPv6 whenever the server has a public IPv6 address, so AAAA records that point here work.
+LISTEN6=""; [ -n "$MY6" ] && LISTEN6=1
+# The public IPv4 for the DNS instructions: ipify, else the default route's source (never a Docker bridge address).
+PUB4="$( (curl -4 -fsS --max-time 5 https://api.ipify.org 2>/dev/null || true) | grep -xE '[0-9]+(\.[0-9]+){3}' || true)"
+[ -n "$PUB4" ] || PUB4="$( (ip -4 route get 1.1.1.1 2>/dev/null || true) | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1); exit}}')"
+[ -n "$PUB4" ] || PUB4="(this server's IP, shown in hPanel → VPS)"
+is_private() { case "$1" in 10.*|192.168.*|127.*|169.254.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*|100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*) return 0 ;; esac; return 1; }
 WHY=""
 points_here() {
   local h="$1" a6 ip a4
   a4="$( (getent ahostsv4 "$h" 2>/dev/null || true) | awk '{print $1}' | sort -u | tr '\n' ' ')"
   a6="$( (getent ahostsv6 "$h" 2>/dev/null || true) | awk '{print $1}' | grep -v '^::ffff:' | sort -u | tr '\n' ' ' || true)"
   [ -n "$a4" ] || { WHY="no A record yet"; return 1; }
+  for ip in $a4; do is_private "$ip" && { WHY="its A record is a private address ($ip); use $PUB4"; return 1; }; done
   for ip in $a4; do case " $MY4 " in *" $ip "*) ;; *) WHY="its A record points to ${a4% }, not this server ($PUB4)"; return 1 ;; esac; done
   for ip in $a6; do case " $MY6 " in *" $ip "*) ;; *) WHY="it also has an IPv6 (AAAA) record, $ip, that is not this server: delete that AAAA record"; return 1 ;; esac; done
   return 0
@@ -65,7 +71,8 @@ points_here() {
 
 # ── Where the app is served today ───────────────────────────────────────────
 MAIN="$AVAIL/$NEW"; REDIR="$AVAIL/$NEW-redirects"
-MAIN_DONE=""; [ -e "$ENABLED/$NEW" ] && grep -q "$MARK" "$MAIN" 2>/dev/null && MAIN_DONE=1
+# Done only once certbot has installed HTTPS into it (a run stopped during certbot is redone).
+MAIN_DONE=""; [ -e "$ENABLED/$NEW" ] && grep -q "$MARK" "$MAIN" 2>/dev/null && grep -q 'ssl_certificate' "$MAIN" && MAIN_DONE=1
 OLD_SITE=""
 for f in "$ENABLED"/*; do
   [ -f "$f" ] || continue
@@ -133,6 +140,10 @@ apply() {
   else printf '%s\n' "$out"; restore; die "nginx did not accept the new settings, so the old ones were put back. Send Claude the lines above."; fi
 }
 listen() { printf '    listen %s;\n' "$1"; [ -n "$LISTEN6" ] && printf '    listen [::]:%s;\n' "$1"; return 0; }
+https_ok() { # does this server answer https://$1 with a certificate that is valid for that name?
+  curl -fsS --noproxy '*' --max-time 10 --resolve "$1:443:127.0.0.1" -o /dev/null "https://$1/" 2>/dev/null
+}
+FAIL=""
 same_app() { # does https://$1 (answered by this server) serve the app's current index.html?
   local want got
   want="$(md5sum < "$WEBROOT/index.html" | cut -c1-32)"
@@ -191,7 +202,17 @@ NGINX
 fi
 
 # ── 2. The old address shows the "we've moved" page ─────────────────────────
+# Only once the new address works over HTTPS, and only once this release has the moved page:
+# otherwise the old address keeps serving the app as before.
+MOVE_OLD=""
 if [ -n "$OLD_SITE" ] && [ -n "$OLD_NAMES" ]; then
+  if ! https_ok "$NEW"; then
+    FAIL=1; c_warn "https://$NEW does not answer with a valid certificate yet, so the old address was left as it is."
+  elif [ ! -f "$WEBROOT/moved.html" ] || [ ! -f "$WEBROOT/sw-retire.js" ]; then
+    FAIL=1; c_warn "The app update with the \"we've moved\" page is not on this server yet, so the old address was left as it is. Run this command again in a few minutes."
+  else MOVE_OLD=1; fi
+fi
+if [ -n "$MOVE_OLD" ]; then
   first="${OLD_NAMES%% *}"; MOVEDF="$AVAIL/$first-moved"
   {
     echo "$MARK on $STAMP: old address → \"we've moved\" page that carries saved data to https://$NEW"
@@ -225,11 +246,22 @@ NGINX
   ln -sfn "$MOVEDF" "$ENABLED/$(basename "$MOVEDF")"
   apply
   c_ok "Old address (${OLD_NAMES% }) now shows the \"we've moved\" page. Its old settings: $BK/sites-available"
-  [ -f "$WEBROOT/moved.html" ] || c_warn "This release has no moved.html yet; it appears with the next auto-update (within a few minutes)."
 fi
 
 # ── 3. www and extra domains redirect to the main domain ────────────────────
-if [ "${#ALIASES[@]}" -gt 0 ]; then
+WANT_SET="$(printf '%s
+' "${ALIASES[@]}" | sort -u | tr '
+' ' ')"
+HAVE_SET=""
+if [ -e "$ENABLED/$NEW-redirects" ] && grep -q 'ssl_certificate' "$REDIR" 2>/dev/null; then
+  HAVE_SET="$(grep -m1 -E '^[[:space:]]*server_name[[:space:]]' "$REDIR" | sed -E 's/^[[:space:]]*server_name[[:space:]]+//; s/;.*//' | tr ' 	' '
+
+' | grep . | sort -u | tr '
+' ' ' || true)"
+fi
+if [ "${#ALIASES[@]}" -gt 0 ] && [ "$WANT_SET" = "$HAVE_SET" ]; then
+  c_ok "${ALIASES[*]} already redirect to https://$NEW"
+elif [ "${#ALIASES[@]}" -gt 0 ]; then
   {
     echo "$MARK on $STAMP: these names redirect to https://$NEW"
     echo "server {"
@@ -245,23 +277,35 @@ if [ "${#ALIASES[@]}" -gt 0 ]; then
   if certbot --nginx --non-interactive --keep-until-expiring --no-redirect --cert-name "$NEW-redirects" "${DARGS[@]}"; then
     c_ok "${ALIASES[*]} redirect to https://$NEW"
   else
-    c_warn "No certificate for ${ALIASES[*]} yet (reason above): they redirect over http only. Run this command again later."
+    if [ -f "$BK/sites-available/$NEW-redirects" ]; then
+      cp -a "$BK/sites-available/$NEW-redirects" "$REDIR"; apply   # names that had HTTPS keep it
+      c_warn "No certificate for the new names yet (reason above), so the redirects were left as they were. Run this command again later."
+    else
+      c_warn "No certificate for ${ALIASES[*]} yet (reason above): they redirect over http only. Run this command again later."
+    fi
   fi
 fi
 
 # ── 4. Check ────────────────────────────────────────────────────────────────
 echo; echo "──── Check (answered by this server) ────"
-same_app "$NEW" && c_ok "https://$NEW → the app" || c_warn "https://$NEW → not the app's current page"
+if https_ok "$NEW" && same_app "$NEW"; then c_ok "https://$NEW → the app, valid certificate"
+else FAIL=1; c_warn "https://$NEW → not the app with a valid certificate"; fi
 for h in "${ALIASES[@]}"; do
   r="$(curl -sk --noproxy '*' --max-time 10 --resolve "$h:443:127.0.0.1" -o /dev/null -w '%{http_code} %{redirect_url}' "https://$h/" || true)"
   case "$r" in 301\ https://$NEW/*) c_ok "https://$h → https://$NEW" ;; *) c_warn "https://$h → $r" ;; esac
 done
-for h in $OLD_NAMES; do
-  if curl -sk --noproxy '*' --max-time 10 --resolve "$h:443:127.0.0.1" "https://$h/" | grep -q "moved to $NEW\|We've moved"; then c_ok "https://$h → \"we've moved\" page"
-  else c_warn "https://$h → not the moved page yet (it ships with the next app update)"; fi
-done
+if [ -n "$MOVE_OLD" ]; then for h in $OLD_NAMES; do
+  if curl -sk --noproxy '*' --max-time 10 --resolve "$h:443:127.0.0.1" "https://$h/" | grep -q 'name="thaalify-moved"'; then c_ok "https://$h → \"we've moved\" page"
+  else FAIL=1; c_warn "https://$h → not the \"we've moved\" page"; fi
+done; fi
 for s in "${SKIPPED[@]}"; do c_warn "Not set up: ${s%%:*} (${s#*: }). Fix its DNS, then run this command again."; done
 echo "─────────────────────────────────────────"
-c_ok "Done. Open https://$NEW"
+if [ -n "$FAIL" ]; then
+  printf '[31m✘ Not finished: see the warnings above. Fix them, then run the same command again (it is safe to repeat).[0m
+'
+else
+  c_ok "Done. Open https://$NEW"
+fi
 echo "  • Pushing to GitHub still deploys automatically; certificates renew automatically."
 echo "  • Undo: rm -rf $AVAIL $ENABLED && cp -a $BK/sites-available $BK/sites-enabled $NGX/ && systemctl reload nginx"
+[ -z "$FAIL" ] || exit 1

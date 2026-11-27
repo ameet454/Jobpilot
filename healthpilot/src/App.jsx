@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from './lib/store.jsx';
+import { keepCopy, parseBackup } from './lib/backup.js';
 import { addDays, dateKey, mealForHour, prettyDay } from './lib/dates.js';
 import ProfileForm from './components/Onboarding.jsx';
 import Today from './components/Today.jsx';
@@ -67,6 +68,7 @@ export default function App() {
           <h2>Let's set your targets</h2>
           <ProfileForm onSave={(profile) => dispatch({ type: 'SET_PROFILE', profile })} />
         </div>
+        <RestoreBackup />
       </main>
     );
   }
@@ -110,6 +112,34 @@ export default function App() {
       <Sheet open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Settings" wide>
         <Settings onClose={() => setSettingsOpen(false)} />
       </Sheet>
+    </div>
+  );
+}
+
+/** First-screen restore, for people bringing a backup file (e.g. from the old address). */
+function RestoreBackup() {
+  const { dispatch } = useStore();
+  const ref = useRef(null);
+  const [msg, setMsg] = useState('');
+  const onFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const data = parseBackup(await file.text());
+      keepCopy();
+      dispatch({ type: 'IMPORT', state: data });
+      // A backup without a profile stays on this screen, so say that it worked.
+      setMsg(data.profile ? '' : '✅ Backup loaded. Now set your targets above.');
+    } catch (err) {
+      setMsg(`⚠️ ${err.message}`);
+    }
+  };
+  return (
+    <div className="center">
+      <button className="btn ghost sm" onClick={() => ref.current?.click()}>Restore from a backup file</button>
+      <input ref={ref} type="file" accept="application/json,.json" hidden onChange={onFile} />
+      {msg && <p className="small">{msg}</p>}
     </div>
   );
 }

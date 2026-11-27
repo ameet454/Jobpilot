@@ -106,8 +106,17 @@ bash cd.sh thaalify.com thaalify.in
 
 Afterwards `https://thaalify.com` serves the app with its own HTTPS certificate. `www.thaalify.com`, `thaalify.in` and
 `www.thaalify.in` redirect to it. The old address shows `public/moved.html`, which carries each visitor's saved data across
-(`src/lib/move.js`) and retires the old offline copy (`public/sw-retire.js`). A name whose DNS is not ready yet is skipped:
-run the same command again later. The nginx files are backed up to `/root/domain-backup-<date>/` first.
+(`src/lib/move.js`) and retires the old offline copy (`public/sw-retire.js`). The app always asks before replacing data and
+keeps the previous copy (Settings → Undo last restore). If the hand-over cannot run, the page offers a backup file, which the
+first screen of thaalify.com can restore.
+
+The script is safe to repeat: a name whose DNS is not ready yet is skipped, the old address is only switched once
+`https://thaalify.com` answers with a valid certificate and the live release contains the moved page, and the nginx files are
+backed up to `/root/domain-backup-<date>/` first (restored automatically if nginx rejects a change).
+
+**Keep medreglens.tech registered until at least 30 June 2027.** Until then the new site accepts hand-overs from it
+(`MOVE_UNTIL` in `src/lib/move.js`); whoever owned the domain afterwards could otherwise push data into users' apps.
+After that date, remove the receiver.
 
 ## Deploy to a Hostinger VPS without Docker (nginx, one command)
 

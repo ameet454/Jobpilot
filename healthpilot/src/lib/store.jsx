@@ -6,8 +6,7 @@ import { createContext, useContext, useEffect, useMemo, useReducer } from 'react
 import { dateKey } from './dates.js';
 import { computeTargets } from './nutrition.js';
 import { latestWeight } from './trend.js';
-
-const KEY = 'healthpilot:v1';
+import { KEY } from './backup.js';
 
 export const emptyDay = () => ({ entries: [], water: 0, steps: 0, sleep: null, weight: null });
 
@@ -129,6 +128,19 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage full or blocked */ }
   }, [state]);
+  // Another tab (or the move from the old address) changed the saved data: take it over, so this
+  // tab does not save its older copy on top. Also after a back/forward-cache restore, which misses
+  // those events. The extra save this causes writes the same text, so it does not bounce back.
+  useEffect(() => {
+    const reread = () => {
+      try { const raw = localStorage.getItem(KEY); if (raw) dispatch({ type: 'IMPORT', state: JSON.parse(raw) }); } catch { /* unreadable */ }
+    };
+    const onStorage = (e) => { if (e.storageArea === localStorage && e.key === KEY && e.newValue) reread(); };
+    const onShow = (e) => { if (e.persisted) reread(); };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('pageshow', onShow);
+    return () => { window.removeEventListener('storage', onStorage); window.removeEventListener('pageshow', onShow); };
+  }, []);
 
   const targets = useMemo(() => {
     if (!state.profile) return null;
