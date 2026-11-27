@@ -86,7 +86,7 @@ export const HP_GLSL = `
           return normalize(abs(det) * n - grad); }`;
 
 /** In anatomy view the head, hands and feet stay solid, sculpted in the same clay as the muscles. */
-export const CLAY = '#b4bac3'; // atlas grey: matches the anatomy muscles (anatomyModel ATLAS.muscle)
+export const CLAY = '#a6adb6'; // atlas grey: matches the anatomy muscles (anatomyModel ATLAS.muscle)
 
 /**
  * The skin material. `uniforms.role[i]` is 2 for a target head, 1 for a helper,

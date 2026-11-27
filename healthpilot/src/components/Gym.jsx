@@ -34,6 +34,30 @@ function Thumb({ ex }) {
   );
 }
 
+/** Picture card: a large atlas figure with the exercise number and dose on top, like a workout poster. */
+function Tile({ ex, num, dose, sub, onOpen }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <li className="tile">
+      <button type="button" onClick={() => onOpen(ex.id)} aria-label={`${num ? `${num}. ` : ''}${ex.name}${dose ? `, ${dose}` : ''}`}>
+        <span className="tile-art">
+          {broken
+            ? <FigureSvg ex={ex} t={ex.lift === 'AB' ? 1 : 0.85} compact />
+            : <img src={`${import.meta.env.BASE_URL}thumbs/${ex.id}.webp`} alt="" loading="lazy" width="480" height="360" onError={() => setBroken(true)} />}
+          {dose && <span className="tile-dose">{dose}</span>}
+          {num && <span className="tile-num">{num}</span>}
+        </span>
+        <span className="tile-body">
+          <b>{ex.name}</b>
+          {sub && <span className="muted small">{sub}</span>}
+          <span className="tile-muscle"><i />{headLabel(ex.focus[0])}</span>
+        </span>
+      </button>
+    </li>
+  );
+}
+const doseLabel = (ex, item) => `${item.sets}×${item.reps[0] === item.reps[1] ? item.reps[0] : `${item.reps[0]}–${item.reps[1]}`}${ex.unit === 'time' ? 's' : ''}`;
+
 function MusclePills({ ex, all = false }) {
   return (
     <span className="pills">
@@ -162,18 +186,10 @@ function PlanView({ date, onStart, onOpen }) {
             </button>
             {open === d.id && (
               <>
-                <ul className="ex-list">
-                  {d.exercises.map((item) => {
+                <ul className="tiles">
+                  {d.exercises.map((item, n) => {
                     const ex = EXERCISE_BY_ID[item.id];
-                    return (
-                      <li key={item.id}>
-                        <button type="button" onClick={() => onOpen(item.id)}>
-                          <Thumb ex={ex} />
-                          <span className="grow"><b>{ex.name}</b><span className="muted small">{item.sets} sets × {repsLabel(ex, item.reps)} · rest {mmss(item.rest)}</span><MusclePills ex={ex} /></span>
-                          <ChevronRight size={18} className="chev" aria-hidden="true" />
-                        </button>
-                      </li>
-                    );
+                    return <Tile key={item.id} ex={ex} num={n + 1} dose={doseLabel(ex, item)} sub={`${item.sets} sets × ${repsLabel(ex, item.reps)} · rest ${mmss(item.rest)}`} onOpen={onOpen} />;
                   })}
                 </ul>
                 <button type="button" className="btn primary block" onClick={() => onStart(d)}>Start {d.name} workout</button>
@@ -364,20 +380,11 @@ function LibraryView({ onOpen }) {
         </div>
       </Card>
       <input className="search" type="search" placeholder="Search exercises or equipment" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search exercises" />
-      <Card>
-        <ul className="ex-list">
-          {list.map((ex) => (
-            <li key={ex.id}>
-              <button type="button" onClick={() => onOpen(ex.id)}>
-                <Thumb ex={ex} />
-                <span className="grow"><b>{ex.name}</b><span className="muted small">{ex.equipment} · {ex.level}</span><MusclePills ex={ex} /></span>
-                <ChevronRight size={18} className="chev" aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-          {!list.length && <p className="muted small">No exercise matches.</p>}
-        </ul>
-      </Card>
+      <p className="muted small lib-count">{list.length} exercise{list.length === 1 ? '' : 's'}{muscle ? ` for ${MUSCLES[muscle].label.toLowerCase()}` : ''}</p>
+      <ul className="tiles">
+        {list.map((ex) => <Tile key={ex.id} ex={ex} sub={`${cap(ex.equipment)} · ${ex.level}`} onOpen={onOpen} />)}
+      </ul>
+      {!list.length && <p className="muted small center">No exercise matches.</p>}
     </div>
   );
 }
