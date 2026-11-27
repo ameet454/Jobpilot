@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { frontJoints, motionPose, repPhase, solvePose, STAGE_LABEL, STAGE_LOAD } from '../lib/pose.js';
 
-export const MUSCLE_COLOR = { primary: '#e2492b', secondary: '#f2a58f' }; // atlas palette, same as the 3-D coach
+export const MUSCLE_COLOR = { primary: '#e3352b', secondary: '#f6a06d' }; // same as the 3-D coach (illusBody ILLUS)
 
 const W = { torso: 28, ua: 13, fa: 11, th: 19, sh: 14, foot: 7 };
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];

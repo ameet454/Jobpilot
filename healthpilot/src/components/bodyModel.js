@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { v } from '../lib/rig3d.js';
 
 export const BODY_CREDIT = 'Human model based on the MakeHuman base mesh (CC0)';
+export const MUSCLE_CREDIT = 'Muscle positions derived from BodyParts3D © The Database Center for Life Science, CC BY-SA 2.1 JP';
 
 let cache = null;
 export function loadBody() {

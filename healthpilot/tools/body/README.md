@@ -14,6 +14,11 @@ python -m venv .venv && .venv/bin/pip install numpy scipy
 .venv/bin/python build_body.py --mh <mh> --atlas atlas --out ../../public/body
 ```
 
+The exercise viewer draws this body in a fitness-illustration style (`src/components/illusBody.js`): the muscle
+layout comes from `src/components/muscleMap.js` (shapes described around the limb bones and the torso), each muscle
+gets a smooth ink border, the working muscle is painted red with fibre lines. `/tools/body/illus.html?ex=bench-press&t=key`
+previews it (`&dbg=2` colours every muscle group, `&views=def,0:14,90:14` renders several camera angles).
+
 Then regenerate the exercise thumbnails and body-map images:
 
 ```bash

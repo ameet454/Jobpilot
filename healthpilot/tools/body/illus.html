@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8" /><title>Illustration preview</title></head>
+<body style="margin:0;background:#fff">
+<div id="out" style="display:flex;flex-wrap:wrap;gap:2px"></div>
+<script type="module">
+// Dev-only: the fitness-illustration body. /tools/body/illus.html?ex=bench-press,barbell-curl&t=0.3&w=480&h=400
+import * as THREE from 'three';
+import { EXERCISE_BY_ID, EXERCISES, headRole } from '/src/data/exercises.js';
+import { rig } from '/src/lib/rig3d.js';
+import { buildBody, loadBody, poseBody, setHands, setRoles } from '/src/components/bodyModel.js';
+import { illusMaterial, prepareIllus } from '/src/components/illusBody.js';
+import { addFloor, addStudio, buildProps, defaultView, framing, makeMaterials } from '/src/components/scene3d.js';
+import { outlineGroup, outlineSkinned, outlineWidth } from '/src/components/outline3d.js';
+
+const q = new URLSearchParams(location.search);
+const ids = q.get('ex') === 'all' ? EXERCISES.map((e) => e.id) : (q.get('ex') || 'bench-press').split(',');
+// t=key: the pose the exercise thumbnails use (render-assets.html THUMB_T).
+const THUMB_T = { deadlift: 0.15, 'barbell-row': 1, plank: 0.5, 'mountain-climber': 0, 'bench-press': 0.3, 'db-bench-press': 0.3, 'incline-bench-press': 0.3, 'close-grip-bench': 0.3 };
+const ts = (q.get('t') || '0.3').split(',');
+const W = +(q.get('w') || 480), H = +(q.get('h') || 400);
+const SS = +(q.get('ss') || 2);
+const data = await loadBody();
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
+renderer.setPixelRatio(SS); renderer.setSize(W, H);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const VIEWS = (q.get('views') || '').split(',').filter(Boolean).map((x) => (x === 'def' ? 'def' : x.split(':').map(Number)));
+const t0 = performance.now();
+for (const id of ids) for (const t0 of ts) for (const vw of (VIEWS.length ? VIEWS : [null])) {
+  const t = t0 === 'key' ? (THUMB_T[id] ?? 1) : Number(t0);
+  const ex = id === 'rest' || id === 'front' || id === 'back' ? null : EXERCISE_BY_ID[id];
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(q.get('bg') || '#ffffff');
+  const lights = addStudio(renderer, scene, { shadows: true, atlas: true });
+  scene.environmentIntensity = +(q.get('env') || 0.5); lights.key.intensity = +(q.get('key') || 2.6); lights.key.position.set(180, 320, 160); lights.rim.intensity = +(q.get('rim') || 0.6);
+  const mat = makeMaterials(false);
+  const body = buildBody(data);
+  const { mat: im, uniforms: iu } = illusMaterial(body, { lineWidth: +(q.get("lw") || 1.2) * SS }); iu.dbg.value = +(q.get("dbg") || 0);
+  body.mesh.material = im;
+  scene.add(body.mesh);
+  outlineWidth.value = ((+(q.get('ow') || 1.8)) * 2 * Math.tan(Math.PI / 12)) / H;
+  scene.add(outlineSkinned(body.mesh, body.skeleton, { inkW: true }).mesh);
+  let cy = 0, size = 240, az = +(q.get('az') ?? 30), el = +(q.get('el') ?? 8);
+  if (ex) {
+    setRoles(body, (h) => headRole(ex, h));
+    setHands(body, ex.hands || 'fist');
+    body.uniforms.glow.value = 0.8;
+    const f = framing(ex); cy = f.cy; size = f.size;
+    if (!ex.noFloor && q.get('floor')) addFloor(scene, mat);
+    const g = new THREE.Group(); scene.add(g);
+    const up = buildProps(g, ex, mat, f.ox);
+    outlineGroup(g);
+    const R = rig(ex, t, f.ox); poseBody(body, R); up(R);
+    if (!q.get('az')) ({ az, el } = defaultView(ex));
+    if (vw && vw !== 'def') [az, el] = vw;
+  } else {
+    if (q.get('roles')) { const want = q.get('roles').split(','); setRoles(body, (h) => (want.includes(h) || want.includes(h.split('.')[0]) ? 'primary' : null)); }
+    body.skeleton.bones.forEach((b, i) => b.matrixWorld.copy(body.skeleton.boneInverses[i]).invert());
+    cy = -10; az = id === 'back' ? 180 : id === 'front' ? 0 : az; el = id === 'rest' ? el : 4;
+    if (vw) [az, el] = vw;
+  }
+  if (q.get('cy')) cy = +q.get('cy');
+  if (q.get('size')) size = +q.get('size');
+  const cam = new THREE.PerspectiveCamera(30, W / H, 1, 5000);
+  const d = size * 2.55, a = az * Math.PI / 180, e = el * Math.PI / 180;
+  cam.position.set(Math.cos(e) * Math.cos(a) * d, cy + Math.sin(e) * d, Math.cos(e) * Math.sin(a) * d);
+  cam.lookAt(0, cy, 0);
+  renderer.render(scene, cam);
+  const fig = document.createElement('figure'); fig.style.margin = 0; fig.style.font = '11px system-ui';
+  const img = new Image(); img.src = renderer.domElement.toDataURL(); img.width = W; fig.append(img);
+  if (q.get('save')) await fetch(`http://127.0.0.1:5175/?name=${q.get('save')}-${id}-${t0}${vw ? `-${vw === 'def' ? 'def' : `${az}_${el}`}` : ''}.png`, { method: 'POST', body: img.src });
+  const cap = document.createElement('figcaption'); cap.textContent = `${id} t=${t}${vw ? ` az=${Math.round(az)} el=${Math.round(el)}` : ''}`; fig.append(cap);
+  document.getElementById('out').append(fig);
+  scene.traverse((o) => { if (o.geometry && o !== body.mesh) o.geometry.dispose(); });
+  body.mesh.geometry.dispose(); im.dispose();
+  if (q.get('noimg')) fig.remove();
+}
+document.body.dataset.ms = String(Math.round(performance.now() - t0));
+document.body.dataset.done = '1';
+</script>
+</body></html>

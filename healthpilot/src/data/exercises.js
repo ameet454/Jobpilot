@@ -1188,6 +1188,43 @@ const EMPHASIS = {
 for (const ex of EXERCISES) Object.assign(ex, EMPHASIS[ex.id] || { focus: ex.primary, helpers: ex.secondary });
 
 /**
+ * Camera for the exercise picture and the 3-D coach's "Best" view, where the automatic choice
+ * (scene3d defaultView) hides the working muscle or reads poorly. Picked by reviewing every
+ * exercise from nine angles against professional exercise charts (az 0 = front, 90 = side,
+ * 180 = behind; el = degrees above the horizon).
+ */
+const CAMERA = {
+  'bench-press': { az: 135, el: 14 },
+  'incline-bench-press': { az: 135, el: 14 },
+  'incline-db-press': { az: 60, el: 40 },
+  'machine-chest-press': { az: 315, el: 14 },
+  'cable-fly': { az: 45, el: 14 },
+  dips: { az: 120, el: 40 },
+  'overhead-press': { az: 135, el: 14 },
+  'front-raise': { az: 60, el: 40 },
+  deadlift: { az: 135, el: 14 },
+  'lying-leg-raise': { az: 120, el: 40 },
+  'db-bench-press': { az: 60, el: 40 },
+  'close-grip-bench': { az: 45, el: 14 },
+  'decline-bench-press': { az: 135, el: 14 },
+  'pec-deck': { az: 315, el: 10 },
+  'pull-up': { az: 180, el: 10 },
+  'barbell-row': { az: 120, el: 40 },
+  't-bar-row': { az: 135, el: 14 },
+  'barbell-curl': { az: 0, el: 10 },
+  'db-curl': { az: 0, el: 10 },
+  'hammer-curl': { az: 90, el: 12 },
+  'overhead-triceps': { az: 0, el: 10 },
+  'skull-crusher': { az: 45, el: 14 },
+  'cable-kickback': { az: 90, el: 12 },
+  'leg-press': { az: 90, el: 14 },
+  'bulgarian-split-squat': { az: 270, el: 12 },
+  'walking-lunge': { az: 90, el: 12 },
+  'hip-thrust': { az: 60, el: 40 },
+};
+for (const ex of EXERCISES) if (CAMERA[ex.id] && !ex.cam) ex.cam = CAMERA[ex.id];
+
+/**
  * Layers that lie over another head in the anatomy: when the head underneath is
  * the focus, the covering layer is drawn see-through so the red is visible.
  */
