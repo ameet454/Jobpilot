@@ -9,6 +9,7 @@
  * undo it. The data never leaves the device.
  */
 import { KEY, keepCopy, parseBackup, prettyDate, summarize } from './backup.js';
+import { initialState } from './store.jsx';
 
 export const OLD_ORIGINS = ['https://medreglens.tech', 'https://www.medreglens.tech'];
 /** After this, hand-overs are ignored: whoever holds the old domain later must not be able to push data in.
@@ -53,6 +54,10 @@ export function receiveMove() {
       try { data = parseBackup(e.data.state); } catch { reply(e.origin, false); return finish(); }
       let here = null;
       try { here = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* unreadable: treated as empty */ }
+      // Already here (e.g. a second move of the same data): change nothing, so the undo copy survives.
+      if (here && JSON.stringify({ ...initialState, ...here }) === JSON.stringify({ ...initialState, ...data })) {
+        reply(e.origin, true); return finish();
+      }
       if (!window.confirm(question(new URL(e.origin).host, summarize(data), summarize(here)))) { reply(e.origin, false); return finish(); }
       if (!keepCopy()) { window.alert('There is not enough space to keep a copy of the data on this device, so nothing was changed.'); reply(e.origin, false); return finish(); }
       try { localStorage.setItem(KEY, e.data.state); } catch { reply(e.origin, false); return finish(); }

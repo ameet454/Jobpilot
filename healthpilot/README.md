@@ -114,9 +114,10 @@ The script is safe to repeat: a name whose DNS is not ready yet is skipped, the 
 `https://thaalify.com` answers with a valid certificate and the live release contains the moved page, and the nginx files are
 backed up to `/root/domain-backup-<date>/` first (restored automatically if nginx rejects a change).
 
-**Keep medreglens.tech registered until at least 30 June 2027.** Until then the new site accepts hand-overs from it
-(`MOVE_UNTIL` in `src/lib/move.js`); whoever owned the domain afterwards could otherwise push data into users' apps.
-After that date, remove the receiver.
+**Do not let medreglens.tech lapse.** Until 30 June 2027 the new site accepts hand-overs from it (`MOVE_UNTIL` in
+`src/lib/move.js`; after that the moved page offers only the backup download). A successful move deletes the data from
+the old address, but browsers that never come back still hold their data there, and whoever owned the domain next could
+read it. After the cut-off date, remove the receiver.
 
 ## Deploy to a Hostinger VPS without Docker (nginx, one command)
 

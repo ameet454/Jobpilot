@@ -4,8 +4,8 @@
   path there (deploy/change-domain.sh, which looks for the "thaalify-moved" meta tag).
   Visitors with nothing saved go straight to the new address. Visitors with saved data can
   carry it over: this page opens the new address, which asks for the data
-  (src/lib/move.js), and hands it over with postMessage. Add ?move to the address to see
-  this card again after a move (the old data stays in this browser).
+  (src/lib/move.js), and hands it over with postMessage. After a successful move the data
+  is deleted from this address, so nothing stays behind for a later owner of the domain.
 -->
 <html lang="en">
 <head>
@@ -46,21 +46,26 @@
       var HOME = 'https://thaalify.com';
       var KEY = 'healthpilot:v1', MOVED = 'thaalify:moved', SKIPPED = 'thaalify:skipped', FILE = 'thaalify:file';
       if (location.origin === HOME) { location.replace('/'); return; }
-      var params = new URLSearchParams(location.search);
-      var again = params.has('move');
-      params.delete('move');
-      var qs = params.toString();
-      var dest = HOME + (location.pathname === '/moved.html' ? '/' : location.pathname) + (qs ? '?' + qs : '') + location.hash;
+      var UNTIL = Date.UTC(2027, 5, 30); // same as MOVE_UNTIL in src/lib/move.js: after it the app no longer accepts hand-overs
+      var dest = HOME + (location.pathname === '/moved.html' ? '/' : location.pathname) + location.search + location.hash;
 
       function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
       function set(k) { try { localStorage.setItem(k, String(Date.now())); } catch (e) { /* storage blocked */ } }
+      function del(k) { try { localStorage.removeItem(k); } catch (e) { /* storage blocked */ } }
       var raw = get(KEY), has = false;
       try { var s = JSON.parse(raw); has = !!(s && (s.profile || (s.days && Object.keys(s.days).length))); } catch (e) { /* nothing saved */ }
-      // Only a completed move sends people straight on; after "without it" the card stays reachable.
-      if (!has || (get(MOVED) && !again)) { location.replace(dest); return; }
+      // A successful move deletes the data here, so anything saved here means: not moved yet, or saved
+      // after the move by a tab that was still open. Only an empty address sends people straight on.
+      if (!has) { location.replace(dest); return; }
 
       document.getElementById('card').hidden = false;
-      if (get(MOVED) || get(SKIPPED) || get(FILE)) document.getElementById('note').hidden = false;
+      var note = document.getElementById('note');
+      if (get(MOVED)) {
+        note.textContent = 'Some entries were saved here after your move. Moving again brings them across but replaces what is on thaalify.com; the app asks first and keeps a copy you can put back.';
+        note.hidden = false;
+      } else if (get(SKIPPED) || get(FILE)) {
+        note.hidden = false;
+      }
       var btn = document.getElementById('go'), msg = document.getElementById('msg'), skip = document.getElementById('skip');
       var win = null, timer = null;
       skip.addEventListener('click', function (e) {
@@ -86,11 +91,16 @@
 
       window.addEventListener('message', function (e) {
         if (e.origin !== HOME || !win || e.source !== win || !e.data) return;
-        if (e.data.type === 'thaalify-ready') win.postMessage({ type: 'thaalify-move', state: raw }, HOME);
+        if (e.data.type === 'thaalify-ready') {
+          raw = get(KEY) || raw; // include anything saved since this page loaded
+          win.postMessage({ type: 'thaalify-move', state: raw }, HOME);
+        }
         if (e.data.type === 'thaalify-moved') {
           clearTimeout(timer);
           if (e.data.ok) {
             set(MOVED);
+            del(KEY); // the data lives on thaalify.com now (with an undo copy); none is left on this address
+            del(SKIPPED); del(FILE);
             msg.textContent = 'Done. Your data is on thaalify.com now: carry on in the new tab. You can close this one.';
             document.getElementById('note').hidden = true;
             btn.hidden = true;
@@ -108,6 +118,7 @@
         if (!win) { offerFile('Your browser blocked the new tab.'); return; }
         timer = setTimeout(function () { offerFile('The new tab did not answer.'); }, 60000);
       };
+      if (Date.now() > UNTIL) offerFile('Moving in one tap has ended.');
     })();
   </script>
 </body>
