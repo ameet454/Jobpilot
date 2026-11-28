@@ -8,6 +8,8 @@ for (const ex of EXERCISES.filter((e) => !only.length || only.includes(e.id))) {
   const r = analyse(ex);
   const bad = Object.entries(r.body).filter(([, w]) => w.c >= 12).map(([k, w]) => `${k} +${w.c}@${w.t}`);
   for (const [k, p] of Object.entries(r.props)) if (p.depth >= 1) bad.push(`prop${k} depth ${p.depth} push ${p.push.join(',')} @${p.t}`);
+  for (const [k, p] of Object.entries(r.pads)) if (p.depth >= 1) bad.push(`${k} ${p.count} points ${p.depth} deep @${p.t}`);
+  for (const [k, h] of Object.entries(r.rods)) bad.push(`${k} through the skin (${h.hits}) @${h.t}`);
   if (r.floor.depth >= 1.5) bad.push(`floor ${r.floor.depth}@${r.floor.t}`);
   console.log(`${ex.id.padEnd(22)} ${bad.length ? bad.join(', ') : 'ok'}`);
 }

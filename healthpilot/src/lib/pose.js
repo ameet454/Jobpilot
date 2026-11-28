@@ -13,7 +13,8 @@
  * anchor: 'hip' (default) | 'ankle' (feet planted) | 'hand' (hanging / pushing)
  *
  * 3-D only (see lib/rig3d.js): shrug (extra collarbone lift, degrees), wide
- * (stance width, 1 = hip width), grip (hand half-width). Front view only: seated (thighs point at the
+ * (stance width, 1 = hip width), grip (hand half-width), ez (elbow half-width; the
+ * arm keeps its length), roll (palms turned in, degrees). Front view only: seated (thighs point at the
  * viewer), arc (elbows and hands swing forward so arm bones keep their length).
  */
 // Proportions measured from the BodyParts3D skeleton, scaled to a torso of 66.
@@ -24,10 +25,19 @@ const dir = (a) => [Math.cos(rad(a)), Math.sin(rad(a))];
 const move = (p, a, l) => { const [x, y] = dir(a); return [p[0] + x * l, p[1] + y * l]; };
 
 // uaLen < 1 foreshortens the upper arm when the elbow travels toward or away
-// from the viewer (face pull); a negative value puts the elbow behind the shoulder.
-function arm(neck, ua, fa, uaLen = 1) {
-  const elbow = move(neck, ua, LEN.upperArm * uaLen);
-  return { elbow, hand: move(elbow, fa, LEN.forearm) };
+// from the viewer; a negative value puts the elbow behind the shoulder.
+// `ez` (elbow half-width) with `grip` (hand half-width) swings the arm out to the side
+// (face pull, goblet hold): the side view sees each bone shortened by what it travels
+// across, so the 3-D arm (lib/rig3d.js) keeps its length.
+const Z_SH = 22; const Z_HAND = 29;
+export function armLens(p, far = false) {
+  if (p.ez == null) return [LEN.upperArm * (p.uaLen ?? 1), LEN.forearm];
+  const hz = (far ? p.grip2 : null) ?? p.grip ?? Z_HAND;
+  return [Math.sqrt(Math.max(0, LEN.upperArm ** 2 - (p.ez - Z_SH) ** 2)), Math.sqrt(Math.max(0, LEN.forearm ** 2 - (hz - p.ez) ** 2))];
+}
+function arm(neck, ua, fa, [l1, l2]) {
+  const elbow = move(neck, ua, l1);
+  return { elbow, hand: move(elbow, fa, l2) };
 }
 // The floor (2-D y) and how high the ankle joint sits above the sole of a flat foot.
 export const FLOOR_2D = 241;
@@ -68,8 +78,9 @@ export function solvePose(p) {
     const knee = move(at, p.sh + 180, LEN.shin);
     hip = move(knee, p.th + 180, LEN.thigh);
   } else if (p.anchor === 'hand') {
-    const elbow = move(p.at, p.fa + 180, LEN.forearm);
-    const neck = move(elbow, p.ua + 180, LEN.upperArm);
+    const [l1, l2] = armLens(p);
+    const elbow = move(p.at, p.fa + 180, l2);
+    const neck = move(elbow, p.ua + 180, l1);
     hip = move(move(neck, upper + 180, UPPER), p.torso + 180, LOWER);
   } else {
     hip = p.at;
@@ -77,8 +88,8 @@ export function solvePose(p) {
   const waist = move(hip, p.torso, LOWER);
   const neck = move(waist, upper, UPPER);
   const plant = p.anchor !== 'ankle' && !p.free;
-  const near = { ...arm(neck, p.ua, p.fa, p.uaLen), ...leg(hip, p.th, p.sh, p.foot ?? 0, plant) };
-  const farArm = arm(neck, p.ua2 ?? p.ua, p.fa2 ?? p.fa, p.uaLen);
+  const near = { ...arm(neck, p.ua, p.fa, armLens(p)), ...leg(hip, p.th, p.sh, p.foot ?? 0, plant) };
+  const farArm = arm(neck, p.ua2 ?? p.ua, p.fa2 ?? p.fa, armLens(p, true));
   const farLeg = leg(hip, p.th2 ?? p.th, p.sh2 ?? p.sh, p.foot2 ?? p.foot ?? 0, plant);
   return {
     hip, waist, neck, ...near,
@@ -114,14 +125,14 @@ export function frontJoints(p) {
 }
 
 const lerp = (a, b, t) => a + (b - a) * t;
-const ANGLES = ['torso', 'spine', 'head', 'ua', 'fa', 'th', 'sh', 'foot', 'ua2', 'fa2', 'th2', 'sh2', 'foot2', 'uaLen', 'reach', 'shrug', 'wide', 'grip', 'grip2'];
+const ANGLES = ['torso', 'spine', 'head', 'ua', 'fa', 'th', 'sh', 'foot', 'ua2', 'fa2', 'th2', 'sh2', 'foot2', 'uaLen', 'reach', 'shrug', 'wide', 'grip', 'grip2', 'ez', 'roll'];
 
 /** Blend two key poses (t = 0 → a, t = 1 → b). */
 export function blendPose(a, b, t) {
   const out = { ...a, at: [lerp(a.at[0], b.at[0], t), lerp(a.at[1], b.at[1], t)] };
   for (const k of ANGLES) {
     if (a[k] == null && b[k] == null) continue;
-    if ((k === 'grip' || k === 'grip2') && (a[k] == null || b[k] == null)) continue; // no neutral value to blend from
+    if ((k === 'grip' || k === 'grip2' || k === 'ez') && (a[k] == null || b[k] == null)) continue; // no neutral value to blend from
     const fallback = k.endsWith('2') ? k.slice(0, -1) : null;
     const base = k === 'uaLen' || k === 'wide' ? 1 : 0;
     const va = a[k] ?? (fallback ? a[fallback] : base) ?? base;

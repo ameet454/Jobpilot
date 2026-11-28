@@ -276,7 +276,8 @@ export function rig(ex, t, ox = 150) {
       const kneesOut = Math.max(0, Math.min(1, (hipFlex - 40) / 60)) * 9;
       J[`shoulder${s}`] = W(j.neck, s * Z_SHOULDER);
       // `grip` overrides the hand half-width (sumo deadlift: hands inside the knees).
-      J[`elbow${s}`] = W(src.elbow, s * (((s < 0 ? p.grip2 : null) ?? p.grip) ? (Z_SHOULDER + ((s < 0 ? p.grip2 : null) ?? p.grip)) / 2 : Z_SHOULDER + 4));
+      // `ez` sets the elbow's half-width (pose.js shortens the 2-D arm to match).
+      J[`elbow${s}`] = W(src.elbow, s * (p.ez ?? (((s < 0 ? p.grip2 : null) ?? p.grip) ? (Z_SHOULDER + ((s < 0 ? p.grip2 : null) ?? p.grip)) / 2 : Z_SHOULDER + 4)));
       J[`hand${s}`] = W(src.hand, s * ((s < 0 ? p.grip2 : null) ?? p.grip ?? Z_SHOULDER + 7));
       // A dumbbell hanging beside the leg: carry it a little out so the inner plate
       // clears the thigh instead of sinking into it (fades in below hip height).
@@ -287,7 +288,8 @@ export function rig(ex, t, ox = 150) {
       J[`hip${s}`] = W(j.hip, s * Z_HIP);
       J[`knee${s}`] = W(src.knee, s * (Z_KNEE * wide + kneesOut));
       J[`ankle${s}`] = W(src.ankle, s * Z_ANKLE * wide * (wide > 1 ? 1.15 : 1));
-      J[`toe${s}`] = W(src.toe, s * Z_ANKLE * wide * (wide > 1 ? 1.3 : 1));
+      // Wider stances turn the toes out more (≈13° at 1.4, ≈17° at 1.8, ≈30° for sumo).
+      J[`toe${s}`] = W(src.toe, s * Z_ANKLE * wide * (wide > 1 ? 1.45 : 1));
       hint[`ua${s}`] = front2d('ua', j.neck, src.elbow, ex.prone);
       hint[`fa${s}`] = front2d('fa', src.elbow, src.hand, ex.prone);
       hint[`th${s}`] = front2d('th', j.hip, src.knee, ex.prone);
@@ -376,7 +378,11 @@ export function rig(ex, t, ox = 150) {
     const add = (key, a, b, h) => bones.push({ key, side: s, a, b, ...frame(a, b, h) });
     add('girdle', J[`sc${s}`], J[`shoulder${s}`], fc);
     add('ua', J[`shoulder${s}`], J[`elbow${s}`], hint[`ua${s}`]);
-    add('fa', J[`elbow${s}`], J[`hand${s}`], hint[`fa${s}`]);
+    // `roll`: degrees the palm turns in toward the body (90 = neutral, thumbs up:
+    // hammer curl, lateral raise). The fist and whatever it holds turn with it.
+    const fu = v.norm(v.sub(J[`hand${s}`], J[`elbow${s}`]));
+    const ff = frame(J[`elbow${s}`], J[`hand${s}`], hint[`fa${s}`]).f;
+    add('fa', J[`elbow${s}`], J[`hand${s}`], p.roll ? rotateAbout(ff, fu, -s * p.roll) : ff);
     add('th', J[`hip${s}`], J[`knee${s}`], hint[`th${s}`]);
     add('sh', J[`knee${s}`], J[`ankle${s}`], hint[`sh${s}`]);
     // The top of the foot faces back up the shin.

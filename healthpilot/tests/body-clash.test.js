@@ -11,6 +11,9 @@ import { analyse } from '../tools/body/clash.mjs';
  *   - nothing sinks more than 4 units into the floor.
  *   - dumbbell plates never pass through the hand holding them or the body; up to
  *     6 skin points inside a plate is a light touch (plate brushing the thigh).
+ *   - machine parts that move with the body (src/lib/equipment.js): rollers and pads
+ *     may touch the skin but not sink 1 unit into it; cables, ropes, bars and press
+ *     levers never cross the skin except inside the fists holding them.
  */
 const CONTACT = 20;
 const DB_TOUCH = 6;
@@ -23,7 +26,9 @@ describe('no body parts crossing', () => {
       const props = Object.entries(r.props).filter(([, p]) => p.depth >= 1).map(([k, p]) => `equipment ${k} ${p.depth} deep at t=${p.t}`);
       const floor = r.floor.depth > 4 ? [`${r.floor.depth} below the floor at t=${r.floor.t}`] : [];
       const dbs = Object.entries(r.dumbbells).filter(([, w]) => w.c > DB_TOUCH).map(([k, w]) => `dumbbell through ${k} (${w.c} points) at t=${w.t}`);
-      expect([...body, ...props, ...dbs, ...floor], 'run: node tools/body/clash-report.mjs ' + ex.id).toEqual([]);
+      const pads = Object.entries(r.pads).filter(([, p]) => p.depth >= 1).map(([k, p]) => `machine ${k} ${p.depth} deep at t=${p.t}`);
+      const rods = Object.entries(r.rods).map(([k, h]) => `${k} through the skin at t=${h.t}`);
+      expect([...body, ...props, ...dbs, ...pads, ...rods, ...floor], 'run: node tools/body/clash-report.mjs ' + ex.id).toEqual([]);
     });
   }
 }, 120000);

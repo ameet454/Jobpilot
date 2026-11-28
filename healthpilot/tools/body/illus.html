@@ -15,7 +15,7 @@ import { outlineGroup, outlineSkinned, outlineWidth } from '/src/components/outl
 const q = new URLSearchParams(location.search);
 const ids = q.get('ex') === 'all' ? EXERCISES.map((e) => e.id) : (q.get('ex') || 'bench-press').split(',');
 // t=key: the pose the exercise thumbnails use (render-assets.html THUMB_T).
-const THUMB_T = { deadlift: 0.15, 'barbell-row': 1, plank: 0.5, 'mountain-climber': 0, 'bench-press': 0.3, 'db-bench-press': 0.3, 'incline-bench-press': 0.3, 'close-grip-bench': 0.3 };
+const THUMB_T = { deadlift: 0.15, 'barbell-row': 1, plank: 0.5, 'mountain-climber': 0, 'bench-press': 0.3, 'db-bench-press': 0.3, 'incline-bench-press': 0.3, 'close-grip-bench': 0.3, 'pec-deck': 0.3, 'overhead-triceps': 0.5 };
 const ts = (q.get('t') || '0.3').split(',');
 const W = +(q.get('w') || 480), H = +(q.get('h') || 400);
 const SS = +(q.get('ss') || 2);

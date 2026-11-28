@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { BACK_MUSCLES, backBarPoint, DUMBBELL, dumbbellAt, FLOOR_Y, rig, v } from '../lib/rig3d.js';
+import { cablePath, gripBar, hackSled, pecDeckFrame, pecPad, pressArm, pressFrame, pulleyAt, ROLLER, shinRoller, UP } from '../lib/equipment.js';
 
 /* ── Materials ────────────────────────────────────────────────────────── */
 export function makeMaterials(dark) {
@@ -188,6 +189,51 @@ function alignZ(obj, axis) { obj.quaternion.setFromUnitVectors(Z, tmpV.set(...ax
 
 const mid = (R) => v.lerp(R.J.grip1, R.J['grip-1'], 0.5);
 
+const V3 = (p) => new THREE.Vector3(...p);
+const tmpM = new THREE.Matrix4();
+/** Place a unit box with its local X along `ax` and Y as close to `ay` as fits, centred at c, sized s. */
+function placeBox(m, c, ax, ay, s) {
+  const x = v.norm(ax); const z = v.norm(v.cross(x, ay)); const y = v.cross(z, x);
+  m.quaternion.setFromRotationMatrix(tmpM.makeBasis(V3(x), V3(y), V3(z)));
+  m.position.set(...c); m.scale.set(...s);
+}
+const unitBox = (material, round = 0.15) => new THREE.Mesh(new RoundedBoxGeometry(1, 1, 1, 2, round), material);
+const flat = (p) => v.norm([p[0], 0, p[2]]);
+/** Place a unit cylinder / unit box on a part from lib/equipment.js. */
+const rod = (m, q) => stretchBetween(m, q.a, q.b);
+const box = (m, q) => placeBox(m, q.c, q.ax, q.ay, q.size);
+
+/**
+ * A cable column: upright on a floor plate, weight stack behind it and the pulley on
+ * a short bracket. `out` is the horizontal way from the athlete to the column; `boom`
+ * stands the upright that much further off with an arm reaching over to the pulley
+ * (lat pulldown, cable crunch), so nothing stands where the athlete moves.
+ */
+function cableTower(add, mat, pulley, out, boom = 0) {
+  const side = v.norm(v.cross(UP, out));
+  const at = v.add([pulley[0], 0, pulley[2]], v.mul(out, 9 + boom));
+  const top = Math.max(pulley[1] + 16, 60);
+  placeBox(add(unitBox(mat.frame, 0.12)), [at[0], top / 2, at[2]], out, UP, [7, top, 7]);
+  placeBox(add(unitBox(mat.frame, 0.12)), v.add(at, [0, 1.6, 0]), out, UP, [40, 3.2, 34]);
+  placeBox(add(unitBox(mat.frame, 0.12)), v.add(at, [0, top + 1.5, 0]), out, UP, [13, 3, 11]);
+  // Weight stack between two guide rods, behind the upright.
+  const st = v.add(at, v.mul(out, 13));
+  placeBox(add(unitBox(mat.plate, 0.06)), v.add(st, [0, 26, 0]), out, UP, [11, 44, 18]);
+  for (const k of [-1, 1]) {
+    const rod = add(new THREE.Mesh(cyl(0.8, 8), mat.chrome));
+    stretchBetween(rod, v.add(st, v.mul(side, k * 11)), v.add(st, [side[0] * k * 11, top - 4, side[2] * k * 11]));
+  }
+  const arm = add(new THREE.Mesh(cyl(1.8, 12), mat.frame));
+  if (boom) {
+    const y = pulley[1] + 7;
+    stretchBetween(arm, [at[0], y, at[2]], [pulley[0], y, pulley[2]]);
+    const drop = add(new THREE.Mesh(cyl(1.4, 10), mat.frame));
+    stretchBetween(drop, [pulley[0], y, pulley[2]], pulley);
+  } else {
+    stretchBetween(arm, [at[0], pulley[1], at[2]], pulley);
+  }
+}
+
 /** Lowest grip height over the rep (keeps plates from sinking into the floor). */
 function lowestGrip(ex, ox) {
   let y = Infinity;
@@ -246,30 +292,123 @@ export function buildProps(group, ex, mat, ox) {
         g.position.set(base[0] + (p.dx || 0), base[1] - (p.dy || 0), 0);
       });
     } else if (p.t === 'dumbbell') {
-      // `one`: only the near hand holds it (one-arm row); `mid`: one dumbbell in both hands (goblet squat).
+      // `one`: only the near hand holds it (one-arm row); `mid`: one dumbbell in both hands,
+      // hanging upright from the palms under its top plate (goblet squat, overhead extension).
       const sides = ex.view === 'front' ? [p.at === 'handL' ? -1 : 1] : p.one ? [1] : p.mid ? [0] : [1, -1];
       for (const s of sides) {
         const g = add(dumbbell(mat));
-        if (s === 0) g.rotation.x = Math.PI / 2; // goblet: held upright against the chest
+        if (s === 0) g.rotation.x = Math.PI / 2;
         updates.push((R) => {
-          if (s === 0) { g.position.set(...mid(R)); return; }
+          if (s === 0) { g.position.set(...v.sub(mid(R), [0, p.drop ?? 0, 0])); return; }
           const { c, ax } = dumbbellAt(R, s);
           g.position.set(...c);
           alignZ(g, ax);
         });
       }
+    } else if (p.t === 'grip' && p.kind === 'rope') {
+      continue; // the rope is drawn with its cable
+    } else if (p.t === 'grip' && p.kind === 'press') {
+      // Chest press: a handle in each fist on a lever that swings from a pivot above and
+      // behind the shoulder, the pivots carried by posts behind the seat back.
+      const fr = pressFrame(ex, ox); const { bx, py, pz } = fr;
+      for (const z of [-pz, pz]) {
+        stretchBetween(add(new THREE.Mesh(cyl(2.4, 12), mat.frame)), [bx, 0, z], [bx, py + 4, z]);
+        const hub = add(new THREE.Mesh(cyl(4, 16), mat.frame)); hub.rotation.x = Math.PI / 2; hub.scale.y = 6; hub.position.set(bx + 6, py, z);
+        stretchBetween(add(new THREE.Mesh(cyl(1.6, 10), mat.frame)), [bx, py + 4, z], [bx + 6, py, z]);
+      }
+      stretchBetween(add(new THREE.Mesh(cyl(2, 12), mat.frame)), [bx, py + 4, -pz], [bx, py + 4, pz]);
+      for (const s of [1, -1]) {
+        const handle = add(new THREE.Mesh(cyl(1.5, 12), mat.knurl));
+        const cap = add(new THREE.Mesh(cyl(2.4, 12), mat.frame));
+        const lever = add(new THREE.Mesh(cyl(2.2, 12), mat.frame));
+        updates.push((R) => {
+          const q = pressArm(R, s, fr);
+          rod(handle, q.handle); rod(cap, q.cap); rod(lever, q.lever);
+        });
+      }
+      continue;
     } else if (p.t === 'grip') {
-      const g = add(new THREE.Mesh(cyl(1.4), mat.chrome)); g.rotation.x = Math.PI / 2;
-      updates.push((R) => { const c = mid(R); g.position.set(c[0], c[1], 0); g.scale.y = Math.abs(R.J.grip1[2] - R.J['grip-1'][2]) + 14; });
+      const g = add(new THREE.Mesh(cyl(1.4), mat.chrome));
+      updates.push((R) => rod(g, gripBar(R)));
     } else if (p.t === 'cable') {
-      const from = ex.view === 'front' ? [0, FLOOR_Y - p.from[1], p.from[0] - 150] : [p.from[0] - ox, FLOOR_Y - p.from[1], 0];
+      const from = pulleyAt(ex, p, ox);
+      // The column stands beyond the pulley, away from the athlete.
+      const out = ex.view === 'front' ? [0, 0, Math.sign(from[2]) || 1] : [Math.sign(from[0]) || 1, 0, 0];
+      cableTower(add, mat, from, out, p.boom || 0);
       const pulley = add(new THREE.Mesh(new THREE.TorusGeometry(4, 1.6, 12, 32), mat.frame)); pulley.position.set(...from);
-      const hub = add(new THREE.Mesh(cyl(1.4), mat.chrome)); hub.rotation.x = Math.PI / 2; hub.scale.y = 4; hub.position.set(...from);
+      // Wheel turned to run in the plane of the cable.
+      const toward = flat(v.sub(cablePath(ex, p, R0, from).wire.b, from));
+      pulley.lookAt(V3(v.add(from, v.cross(UP, toward))));
+      const hub = add(new THREE.Mesh(cyl(1.4), mat.chrome)); hub.quaternion.copy(pulley.quaternion); hub.rotateX(Math.PI / 2); hub.scale.y = 4; hub.position.set(...from);
       const wire = add(new THREE.Mesh(cyl(0.55, 8), mat.cable));
+      // `rope`: a rope attachment (face pull, cable crunch): the cable ends at a knot in
+      // front of the face and the two tails run to the fists.
+      const tails = p.rope ? [1, -1].map(() => add(new THREE.Mesh(cyl(1.15, 10), mat.cable))) : [];
+      const knot = p.rope && add(new THREE.Mesh(new THREE.SphereGeometry(2.4, 14, 10), mat.frame));
       updates.push((R) => {
-        const to = ex.view === 'front' ? R.J[p.to === 'handL' ? 'grip-1' : 'grip1'] : p.one ? R.J.grip1 : mid(R);
-        stretchBetween(wire, from, to);
+        const c = cablePath(ex, p, R, from);
+        rod(wire, c.wire);
+        c.tails.forEach((t, i) => rod(tails[i], t));
+        if (knot) knot.position.set(...c.knot);
       });
+    } else if (p.t === 'pad' && (p.lever || p.hold)) {
+      // A roller on the shins. `lever`: carried by an arm pivoting beside the knee (leg
+      // extension, leg curls), on the front or back of the shin. `hold`: fixed on posts
+      // from the floor (decline bench leg hold-down).
+      const rl = add(new THREE.Mesh(new THREE.CapsuleGeometry(ROLLER.r, ROLLER.half * 2, 6, 16), mat.foam)); rl.rotation.x = Math.PI / 2;
+      const axle = add(new THREE.Mesh(cyl(1.3, 10), mat.chrome));
+      const zo = Math.max(R0.J.knee1[2], R0.J.ankle1[2]) + 13;
+      if (p.lever) {
+        const k0 = shinRoller(p, R0).k;
+        const hub = add(new THREE.Mesh(cyl(5, 18), mat.frame)); hub.rotation.x = Math.PI / 2; hub.scale.y = 5; hub.position.set(k0[0], k0[1], zo);
+        stretchBetween(add(new THREE.Mesh(cyl(2.4, 12), mat.frame)), [k0[0], 0, zo + 2], [k0[0], k0[1], zo + 2]);
+        placeBox(add(unitBox(mat.frame)), [k0[0], 1.5, zo + 2], [1, 0, 0], UP, [26, 3, 10]);
+        const arm = add(unitBox(mat.frame, 0.3));
+        updates.push((R) => {
+          const { c } = shinRoller(p, R);
+          const a = [k0[0], k0[1], zo]; const b = [c[0], c[1], zo];
+          placeBox(arm, v.lerp(a, b, 0.5), v.sub(b, a), [0, 0, 1], [v.len(v.sub(b, a)) + 6, 4.4, 3]);
+          rl.position.set(...c); stretchBetween(axle, [c[0], c[1], ROLLER.half], b);
+        });
+      } else {
+        const { c } = shinRoller(p, R0);
+        rl.position.set(...c); stretchBetween(axle, [c[0], c[1], -zo], [c[0], c[1], zo]);
+        for (const z of [-zo, zo]) stretchBetween(add(new THREE.Mesh(cyl(2.2, 12), mat.frame)), [c[0], 0, z], [c[0], c[1], z]);
+      }
+      continue;
+    } else if (p.t === 'pecdeck') {
+      // Pec deck: arm pads hang from swing arms that turn about upright axes above the
+      // shoulders; the axes hang from a beam carried by a column behind the seat back.
+      const fr = pecDeckFrame(ex, ox); const { top, piv, bx } = fr;
+      stretchBetween(add(new THREE.Mesh(cyl(2.4, 12), mat.frame)), v.add(piv[1], [0, 5, 6]), v.add(piv[-1], [0, 5, -6]));
+      placeBox(add(unitBox(mat.frame, 0.12)), [bx, (top + 5) / 2, 0], [1, 0, 0], UP, [7, top + 5, 9]);
+      stretchBetween(add(new THREE.Mesh(cyl(2.4, 12), mat.frame)), [bx, top + 5, 0], [piv[1][0], top + 5, 0]);
+      for (const s of [1, -1]) {
+        const hub = add(new THREE.Mesh(cyl(3.4, 14), mat.frame)); hub.scale.y = 8; hub.position.set(...v.add(piv[s], [0, 2, 0]));
+        const arm = add(new THREE.Mesh(cyl(1.9, 12), mat.frame));
+        const drop = add(new THREE.Mesh(cyl(1.6, 10), mat.frame));
+        const pad = add(unitBox(mat.pad, 0.3));
+        updates.push((R) => {
+          const q = pecPad(R, s, fr);
+          box(pad, q.pad); rod(arm, q.arm); rod(drop, q.drop);
+        });
+      }
+      continue;
+    } else if (p.t === 'hacksled') {
+      // Hack squat sled: back pad, shoulder pads and handles ride the rails with the athlete.
+      const backPad = add(unitBox(mat.pad, 0.2));
+      const parts = [1, -1].map(() => ({ sp: add(unitBox(mat.pad, 0.35)), plate: add(unitBox(mat.frame, 0.2)), handle: add(new THREE.Mesh(cyl(1.5, 12), mat.knurl)), stem: add(new THREE.Mesh(cyl(1.6, 10), mat.frame)) }));
+      updates.push((R) => {
+        const h = hackSled(p, R);
+        box(backPad, h.back);
+        h.sides.forEach((q, i) => {
+          const { sp, plate, handle, stem } = parts[i];
+          box(sp, q.pad);
+          placeBox(plate, v.lerp(q.plate.a, q.plate.b, 0.5), v.sub(q.plate.b, q.plate.a), [0, 0, 1], [v.len(v.sub(q.plate.b, q.plate.a)) + 6, 9, 2.5]);
+          rod(handle, q.handle); rod(stem, q.stem);
+        });
+      });
+      continue;
     } else if (p.t === 'pad') {
       const pad = add(new THREE.Mesh(new THREE.CapsuleGeometry(5.5, 22, 6, 16), mat.foam)); pad.rotation.x = Math.PI / 2;
       updates.push((R) => {

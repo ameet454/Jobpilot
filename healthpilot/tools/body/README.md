@@ -29,5 +29,8 @@ npm run dev                                  # then open /tools/body/render-asse
 Bump `CACHE` in `public/sw.js` afterwards (these files are not content-hashed).
 
 Checks: `node tools/body/clash-report.mjs [id…]` lists limbs crossing the body, equipment
-cutting into it and anything sinking through the floor; `tests/body-clash.test.js` enforces it.
+cutting into it, machine pads sinking into it, cables, ropes, bars or levers passing through the
+skin, and anything sinking through the floor; `tests/body-clash.test.js` enforces it. The moving
+machine parts (lever rollers, pec-deck arms, hack-squat sled, chest-press arms, cables) are placed
+by `src/lib/equipment.js`, which both the scene and the check use.
 `/tools/body/preview.html?ex=all` renders a contact sheet of every exercise.

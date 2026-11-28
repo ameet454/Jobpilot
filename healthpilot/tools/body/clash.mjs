@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { EXERCISE_BY_ID } from '../../src/data/exercises.js';
 import { DUMBBELL, DUMBBELL_HALF, dumbbellAt, FLOOR_Y, rig, v } from '../../src/lib/rig3d.js';
 import { boneFrames, unpackBody } from '../../src/components/bodyModel.js';
+import { machineParts } from '../../src/lib/equipment.js';
 
 const meta = JSON.parse(readFileSync(new URL('../../public/body/body.json', import.meta.url)));
 const raw = readFileSync(new URL('../../public/body/body.bin', import.meta.url));
@@ -140,6 +141,74 @@ export function dumbbellClashes(ex, R, S) {
   return out;
 }
 
+/*
+ * Machine parts that move with the body (lib/equipment.js): pads and rollers may touch
+ * the skin but not sink into it; cables, ropes, bars and levers must not cross the skin
+ * anywhere except inside the fists that hold them.
+ */
+const tri = D.index;
+const nearGrip = 11;
+/** Does segment a→b cross triangle (p, q, r)? Möller–Trumbore, limited to the segment. */
+function segHitsTri(a, d, p, q, r) {
+  const e1 = v.sub(q, p); const e2 = v.sub(r, p); const h = v.cross(d, e2); const det = v.dot(e1, h);
+  if (Math.abs(det) < 1e-9) return false;
+  const f = 1 / det; const s = v.sub(a, p); const u = f * v.dot(s, h);
+  if (u < 0 || u > 1) return false;
+  const qq = v.cross(s, e1); const w = f * v.dot(d, qq);
+  if (w < 0 || u + w > 1) return false;
+  const t = f * v.dot(e2, qq);
+  return t >= 0 && t <= 1;
+}
+const P3 = (S, i) => [S[i * 3], S[i * 3 + 1], S[i * 3 + 2]];
+/** Skin triangles a rod passes through, away from the fists. */
+function rodHits(R, S, rod) {
+  const lo = [0, 1, 2].map((k) => Math.min(rod.a[k], rod.b[k]) - 1); const hi = [0, 1, 2].map((k) => Math.max(rod.a[k], rod.b[k]) + 1);
+  const d = v.sub(rod.b, rod.a); const g1 = R.J.grip1; const g2 = R.J['grip-1'];
+  let hits = 0;
+  for (let t = 0; t < tri.length; t += 3) {
+    const ia = tri[t]; const ib = tri[t + 1]; const ic = tri[t + 2];
+    if (isEye[ia] || isEye[ib] || isEye[ic]) continue;
+    const p = P3(S, ia); const q = P3(S, ib); const r = P3(S, ic);
+    let out = false;
+    for (let k = 0; k < 3 && !out; k += 1) out = Math.max(p[k], q[k], r[k]) < lo[k] || Math.min(p[k], q[k], r[k]) > hi[k];
+    if (out || !segHitsTri(rod.a, d, p, q, r)) continue;
+    if (v.len(v.sub(p, g1)) < nearGrip || v.len(v.sub(p, g2)) < nearGrip) continue;
+    hits += 1;
+  }
+  return hits;
+}
+/** Skin points inside a pad (box or capsule) and how deep the deepest one is. */
+function padDepth(S, pad) {
+  let count = 0; let depth = 0;
+  if (pad.box) {
+    const { c, ax, ay, size } = pad.box;
+    const x = v.norm(ax); const z = v.norm(v.cross(x, ay)); const y = v.cross(z, x);
+    const h = size.map((q) => q / 2);
+    for (let i = 0; i < n; i += 1) {
+      const d = v.sub(P3(S, i), c);
+      const l = [Math.abs(v.dot(d, x)), Math.abs(v.dot(d, y)), Math.abs(v.dot(d, z))];
+      if (l[0] >= h[0] || l[1] >= h[1] || l[2] >= h[2]) continue;
+      count += 1; depth = Math.max(depth, Math.min(h[0] - l[0], h[1] - l[1], h[2] - l[2]));
+    }
+  } else {
+    const { a, b, r } = pad.capsule; const ab = v.sub(b, a); const L2 = v.dot(ab, ab);
+    for (let i = 0; i < n; i += 1) {
+      const p = P3(S, i); const t = Math.max(0, Math.min(1, v.dot(v.sub(p, a), ab) / L2));
+      const dist = v.len(v.sub(p, v.add(a, v.mul(ab, t))));
+      if (dist < r) { count += 1; depth = Math.max(depth, r - dist); }
+    }
+  }
+  return { count, depth: +depth.toFixed(1) };
+}
+/** { pads: { key: { count, depth } }, rods: { key: hits } } for pose R. */
+export function machineClashes(ex, R, S, ox) {
+  const { pads, rods } = machineParts(ex, R, ox);
+  const out = { pads: {}, rods: {} };
+  for (const p of pads) out.pads[p.key] = padDepth(S, p);
+  for (const r of rods) out.rods[r.key] = rodHits(R, S, r);
+  return out;
+}
+
 export function centreX(ex) {
   if (ex.view === 'front') return 150;
   const xs = []; for (const t of [0, 0.5, 1]) xs.push(...Object.values(rig(ex, t, 0).J).map((p) => p[0]));
@@ -153,14 +222,17 @@ export const BASE = STANDING;
 /** Worst body overlap above baseline, deepest equipment cut and floor sink over one rep. */
 export function analyse(ex, steps = 10) {
   const ox = centreX(ex);
-  const worst = {}; const props = {}; const dumbbells = {}; let floor = { depth: 0, t: 0 };
+  const worst = {}; const props = {}; const dumbbells = {}; const pads = {}; const rods = {}; let floor = { depth: 0, t: 0 };
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps; const R = rig(ex, t, ox); const S = skin(R, ex.hands === 'flat');
     for (const [k, c] of Object.entries(clashes(R, S))) { const x = c - (BASE[k] || 0); if (!worst[k] || worst[k].c < x) worst[k] = { c: x, t }; }
     for (const [k, c] of Object.entries(dumbbellClashes(ex, R, S))) if (!dumbbells[k] || dumbbells[k].c < c) dumbbells[k] = { c, t };
     for (const pc of propClashes(ex, S, ox)) { const k = `${pc.prop}.${pc.seg}`; if (!props[k] || props[k].depth < pc.depth) props[k] = { ...pc, t }; }
+    const mc = machineClashes(ex, R, S, ox);
+    for (const [k, p] of Object.entries(mc.pads)) if (p.count >= 15 && (!pads[k] || pads[k].depth < p.depth)) pads[k] = { ...p, t };
+    for (const [k, h] of Object.entries(mc.rods)) if (h && (!rods[k] || rods[k].hits < h)) rods[k] = { hits: h, t };
     if (!ex.noFloor) { const d = floorDepth(S); if (d > floor.depth) floor = { depth: +d.toFixed(1), t }; }
   }
-  return { body: worst, props, dumbbells, floor };
+  return { body: worst, props, dumbbells, pads, rods, floor };
 }
 export { meta };
