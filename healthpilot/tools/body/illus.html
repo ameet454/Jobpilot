@@ -17,7 +17,7 @@ const ids = q.get('ex') === 'all' ? EXERCISES.map((e) => e.id) : (q.get('ex') ||
 // t=key: the pose the exercise thumbnails use (render-assets.html THUMB_T).
 // &focus=grip1 (or grip-1, head, …): close-up on that joint, &dist=40 sets how close.
 // &props=0 hides the equipment; &mark=1 draws each fist's grip axis (red), forearm front (green) and length (blue).
-const THUMB_T = { deadlift: 0.15, 'barbell-row': 1, plank: 0.5, 'mountain-climber': 0, 'bench-press': 0.3, 'db-bench-press': 0.3, 'incline-bench-press': 0.3, 'close-grip-bench': 0.3, 'pec-deck': 0.3, 'overhead-triceps': 0.5 };
+const THUMB_T = { deadlift: 0.15, 'barbell-row': 1, plank: 0.5, 'mountain-climber': 0, 'bench-press': 0, 'db-bench-press': 0.3, 'incline-bench-press': 0.3, 'close-grip-bench': 0.3, 'pec-deck': 0.3, 'overhead-triceps': 0.5 };
 const ts = (q.get('t') || '0.3').split(',');
 const W = +(q.get('w') || 480), H = +(q.get('h') || 400);
 const SS = +(q.get('ss') || 2);

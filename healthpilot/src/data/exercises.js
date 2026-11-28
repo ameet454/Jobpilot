@@ -45,8 +45,10 @@ export const EXERCISES = [
     breathe: 'Breathe in at the top, hold it while lowering, breathe out as you press.',
     alts: ['db-bench-press', 'incline-bench-press', 'machine-chest-press', 'push-up', 'dips'],
     props: [{ t: 'line', pts: [[50, 199], [190, 199]], w: 10 }, { t: 'line', pts: [[64, 203], [64, 240]], w: 6 }, { t: 'line', pts: [[176, 203], [176, 240]], w: 6 }, { t: 'barbell', at: 'hand' }],
-    A: { at: [150, 177], torso: 180, head: 0, ua: -80, fa: -90, th: 10, sh: 92, foot: 0 },
-    B: { at: [150, 177], torso: 180, head: 0, ua: 30, fa: -95, th: 10, sh: 92, foot: 0 },
+    // Grip about 1.7× shoulder width; at the bottom the elbows sit under the hands (wrists over
+    // elbows seen from the feet) and the bar touches the chest at nipple level.
+    A: { at: [150, 177], torso: 180, head: 0, ua: -80, fa: -90, th: 10, sh: 92, foot: 0, grip: 38, ez: 31 },
+    B: { at: [150, 177], torso: 180, head: 0, ua: 44, fa: -104, th: 10, sh: 92, foot: 0, grip: 38, ez: 39 },
   },
   {
     id: 'incline-db-press', name: 'Incline Dumbbell Press', equipment: 'Dumbbells + incline bench', level: 'Beginner',
@@ -62,8 +64,9 @@ export const EXERCISES = [
     breathe: 'In on the way down, out as you press.',
     alts: ['incline-bench-press', 'bench-press', 'cable-fly'],
     props: [{ t: 'line', pts: [[143.7, 212.3], [79.7, 148.3]], w: 9 }, { t: 'line', pts: [[140, 215], [194, 215]], w: 9 }, { t: 'line', pts: [[160, 219], [160, 240]], w: 6 }, { t: 'dumbbell', at: 'hand' }],
-    A: { at: [160, 190], torso: -135, head: 10, ua: -55, fa: -65, th: 0, sh: 90, foot: 0 },
-    B: { at: [160, 190], torso: -135, head: 10, ua: 83, fa: -45, th: 0, sh: 90, foot: 0 },
+    // Top: arms almost vertical, the dumbbells over the upper chest (not out over the stomach).
+    A: { at: [160, 190], torso: -135, head: 10, ua: -82, fa: -90, th: 0, sh: 90, foot: 0, grip: 26, ez: 24 },
+    B: { at: [160, 190], torso: -135, head: 10, ua: 74, fa: -82, th: 0, sh: 90, foot: 0, grip: 34, ez: 35 }, // dumbbells level with the upper chest, wrists over elbows
   },
   {
     id: 'push-up', name: 'Push-up', equipment: 'Bodyweight', level: 'Beginner',
@@ -133,8 +136,9 @@ export const EXERCISES = [
     breathe: 'In as you lower, out as you press.',
     alts: ['incline-db-press', 'bench-press', 'db-shoulder-press'],
     props: [{ t: 'line', pts: [[143.7, 212.3], [79.7, 148.3]], w: 9 }, { t: 'line', pts: [[140, 215], [194, 215]], w: 9 }, { t: 'line', pts: [[160, 219], [160, 240]], w: 6 }, { t: 'barbell', at: 'hand' }],
-    A: { at: [160, 190], torso: -135, head: 10, ua: -55, fa: -65, th: 0, sh: 90, foot: 0 },
-    B: { at: [160, 190], torso: -135, head: 10, ua: 83, fa: -45, th: 0, sh: 90, foot: 0 },
+    // Top: arms almost vertical, the bar over the upper chest (not out over the stomach).
+    A: { at: [160, 190], torso: -135, head: 10, ua: -82, fa: -90, th: 0, sh: 90, foot: 0, grip: 38, ez: 31 },
+    B: { at: [160, 190], torso: -135, head: 10, ua: 80, fa: -78, th: 0, sh: 90, foot: 0, grip: 38, ez: 39 }, // bar touches just below the collarbones
   },
   {
     id: 'decline-bench-press', name: 'Decline Barbell Press', equipment: 'Barbell + decline bench', level: 'Intermediate',
@@ -169,8 +173,8 @@ export const EXERCISES = [
     breathe: 'In on the way down, out as you press.',
     alts: ['bench-press', 'incline-db-press', 'machine-chest-press'],
     props: [{ t: 'line', pts: [[50, 201], [190, 201]], w: 10 }, { t: 'line', pts: [[64, 205], [64, 240]], w: 6 }, { t: 'line', pts: [[176, 205], [176, 240]], w: 6 }, { t: 'dumbbell', at: 'hand' }],
-    A: { at: [150, 177], torso: 180, head: 0, ua: -80, fa: -90, th: 10, sh: 92, foot: 0 },
-    B: { at: [150, 177], torso: 180, head: 0, ua: 38, fa: -95, th: 10, sh: 92, foot: 0 },
+    A: { at: [150, 177], torso: 180, head: 0, ua: -80, fa: -90, th: 10, sh: 92, foot: 0, grip: 26, ez: 24 },
+    B: { at: [150, 177], torso: 180, head: 0, ua: 58, fa: -98, th: 10, sh: 92, foot: 0, grip: 37, ez: 38 }, // dumbbells beside the mid-chest, wrists over elbows
   },
   {
     id: 'machine-chest-press', name: 'Machine Chest Press', equipment: 'Chest press machine', level: 'Beginner',
@@ -692,8 +696,9 @@ export const EXERCISES = [
     breathe: 'In as you lower, out as you press.',
     alts: ['dips', 'skull-crusher', 'bench-press'],
     props: [{ t: 'line', pts: [[50, 199], [190, 199]], w: 10 }, { t: 'line', pts: [[64, 203], [64, 240]], w: 6 }, { t: 'line', pts: [[176, 203], [176, 240]], w: 6 }, { t: 'barbell', at: 'hand' }],
-    A: { at: [150, 177], torso: 180, head: 0, ua: -80, fa: -90, th: 10, sh: 92, foot: 0 },
-    B: { at: [150, 177], torso: 180, head: 0, ua: 28, fa: -88, th: 10, sh: 92, foot: 0 },
+    // Hands at shoulder width, elbows tucked; the bar lands on the lower chest.
+    A: { at: [150, 177], torso: 180, head: 0, ua: -80, fa: -90, th: 10, sh: 92, foot: 0, grip: 26, ez: 24 },
+    B: { at: [150, 177], torso: 180, head: 0, ua: 54, fa: -96, th: 10, sh: 92, foot: 0, grip: 26, ez: 27 },
   },
   {
     id: 'cable-kickback', name: 'Cable Triceps Kickback', equipment: 'Cable + ankle strap or handle', level: 'Beginner',
@@ -1201,8 +1206,8 @@ for (const ex of EXERCISES) Object.assign(ex, EMPHASIS[ex.id] || { focus: ex.pri
  */
 const CAMERA = {
   'bench-press': { az: 135, el: 14 },
-  'incline-bench-press': { az: 135, el: 14 },
-  'incline-db-press': { az: 60, el: 40 },
+  'incline-bench-press': { az: 35, el: 12 }, // low from the front: the bar rises above the head, so the face stays clear
+  'incline-db-press': { az: 35, el: 12 }, // as the incline barbell press: the dumbbells pass beside the face, not over it
   'machine-chest-press': { az: 315, el: 14 },
   'cable-fly': { az: 45, el: 14 },
   dips: { az: 120, el: 40 },
