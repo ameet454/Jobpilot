@@ -188,6 +188,21 @@ describe('3-D body rig', async () => {
     }
   });
 
+  it('keeps each limb on its own side of the trunk, lying face down too', () => {
+    // The trunk's l axis points to the athlete's left (rest pose: -Z), so the right shoulder
+    // and hip (side 1) must lie against it and the left ones along it. A face-down body built
+    // as a mirrored face-up one fails this and tears open at the shoulders and hips.
+    const dot = (a, c) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2];
+    const sub = (a, c) => [a[0] - c[0], a[1] - c[1], a[2] - c[2]];
+    for (const ex of EXERCISES) {
+      const R = rig(ex, 0.5);
+      const chest = R.bones.find((b) => b.key === 'chest'); const pelvis = R.bones.find((b) => b.key === 'pelvis');
+      expect(dot(sub(R.J.shoulder1, R.J.neck), chest.l), `${ex.id} right shoulder`).toBeLessThan(0);
+      expect(dot(sub(R.J['shoulder-1'], R.J.neck), chest.l), `${ex.id} left shoulder`).toBeGreaterThan(0);
+      expect(dot(sub(R.J.hip1, R.J.hip), pelvis.l), `${ex.id} right hip`).toBeLessThan(0);
+    }
+  });
+
   it('finds the joints each exercise works', () => {
     expect(workingJoints(EXERCISE_BY_ID['barbell-curl']).map((j) => j.name)).toEqual(['elbow']);
     expect(workingJoints(EXERCISE_BY_ID['back-squat']).map((j) => j.name).slice(0, 2).sort()).toEqual(['hip', 'knee']);

@@ -149,9 +149,11 @@ export const EXERCISES = [
     mistakes: ['Unracking alone without a spotter', 'Bar drifting toward the neck', 'Flaring elbows to 90°'],
     breathe: 'In as you lower, out as you press.',
     alts: ['bench-press', 'dips', 'db-bench-press'],
-    props: [{ t: 'line', pts: [[90, 217], [174, 192], [206, 174]], w: 10 }, { t: 'line', pts: [[108, 216], [108, 240]], w: 6 }, { t: 'line', pts: [[178, 196], [178, 240]], w: 6 }, { t: 'pad', at: 'ankle', hold: 'front' }, { t: 'barbell', at: 'hand' }],
-    A: { at: [168, 170], torso: 163, head: 0, ua: -80, fa: -88, th: -25, sh: 75, foot: 10 },
-    B: { at: [168, 170], torso: 163, head: 0, ua: 14, fa: -94, th: -25, sh: 75, foot: 10 },
+    // A 25° decline (head end low), the pad running on past the head.
+    props: [{ t: 'line', pts: [[78, 222], [174, 177], [206, 159]], w: 10 }, { t: 'line', pts: [[108, 213], [108, 240]], w: 6 }, { t: 'line', pts: [[178, 182], [178, 240]], w: 6 }, { t: 'pad', at: 'ankle', hold: 'front' }, { t: 'barbell', at: 'hand' }],
+    // Grip about 1.5× shoulder width; at the bottom the elbows flare out under the bar.
+    A: { at: [168, 155], torso: 155, head: 0, ua: -84, fa: -90, th: -25, sh: 75, foot: 10, grip: 36, ez: 34 },
+    B: { at: [168, 155], torso: 155, head: 0, ua: 22, fa: -126, th: -25, sh: 75, foot: 10, grip: 36, ez: 42 }, // bar touches the lower chest at nipple level
   },
   {
     id: 'db-bench-press', name: 'Dumbbell Bench Press', equipment: 'Dumbbells + flat bench', level: 'Beginner',
@@ -794,9 +796,10 @@ export const EXERCISES = [
     breathe: 'Out as you curl, in as you lower.',
     alts: ['seated-leg-curl', 'romanian-deadlift'],
     prone: true,
-    props: [{ t: 'line', pts: [[56, 189], [198, 189]], w: 10 }, { t: 'line', pts: [[80, 193], [80, 240]], w: 6 }, { t: 'line', pts: [[180, 193], [180, 240]], w: 6 }, { t: 'pad', at: 'ankle', lever: 'back' }],
-    A: { at: [150, 166], torso: 180, head: 0, ua: 180, fa: 180, th: 0, sh: 0, foot: 90 },
-    B: { at: [150, 166], torso: 180, head: 0, ua: 180, fa: 180, th: 0, sh: -100, foot: -10 },
+    props: [{ t: 'line', pts: [[42, 189], [198, 189]], w: 10 }, { t: 'line', pts: [[80, 193], [80, 240]], w: 6 }, { t: 'line', pts: [[180, 193], [180, 240]], w: 6 }, { t: 'pad', at: 'ankle', lever: 'back', plate: true }, { t: 'grip', at: 'hand', mount: 'post' }],
+    // Elbows down beside the front of the pad, hands on the handle bar in front of it.
+    A: { at: [150, 166], torso: 180, head: 0, ua: 120, fa: 180, th: 0, sh: 0, foot: 90 },
+    B: { at: [150, 166], torso: 180, head: 0, ua: 120, fa: 180, th: 0, sh: -100, foot: -10 },
   },
   {
     id: 'leg-extension', name: 'Leg Extension', equipment: 'Leg extension machine', level: 'Beginner',
@@ -1209,7 +1212,7 @@ const CAMERA = {
   'lying-leg-raise': { az: 120, el: 40 },
   'db-bench-press': { az: 60, el: 40 },
   'close-grip-bench': { az: 45, el: 14 },
-  'decline-bench-press': { az: 135, el: 14 },
+  'decline-bench-press': { az: 130, el: 22 }, // three-quarter from the head end: the 25° slope, both hands and the chest all show
   'pec-deck': { az: 315, el: 10 },
   'pull-up': { az: 180, el: 10 },
   'barbell-row': { az: 120, el: 40 },
@@ -1238,7 +1241,7 @@ const PALM = {
   'machine-chest-press': -90, 'close-grip-bench': -90, 'skull-crusher': -90,
   'lat-pulldown': -90, 'pull-up': -90, 'chin-up': 90, 'barbell-row': -90, 't-bar-row': -90, 'seated-cable-row': -90,
   'straight-arm-pulldown': -90, 'triceps-pushdown': -90, deadlift: -90, 'sumo-deadlift': -90, 'romanian-deadlift': -90,
-  'good-morning': -90, 'back-squat': -90, 'front-squat': -90, 'hip-thrust': -90, 'hanging-leg-raise': -90,
+  'good-morning': -90, 'back-squat': -90, 'leg-curl': -90, 'front-squat': -90, 'hip-thrust': -90, 'hanging-leg-raise': -90,
   'overhead-press': -90, 'upright-row': -90, 'front-raise': -90, 'db-shoulder-press': 90, 'arnold-press': [-90, 90],
   'barbell-curl': 90, 'db-curl': 90, 'preacher-curl': 90, 'concentration-curl': 90,
 };

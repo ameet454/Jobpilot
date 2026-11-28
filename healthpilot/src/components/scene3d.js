@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { BACK_MUSCLES, backBarPoint, DUMBBELL, dumbbellAt, FLOOR_Y, frontBarPoint, rig, v } from '../lib/rig3d.js';
-import { cablePath, gripBar, hackSled, pecDeckFrame, pecPad, pressArm, pressFrame, pulleyAt, ROLLER, shinRoller, UP } from '../lib/equipment.js';
+import { cablePath, gripBar, gripPost, hackSled, LEVER_PLATE, leverFrame, leverPlate, nearestLeg, POST_BAR, pecDeckFrame, pecPad, pressArm, pressFrame, pulleyAt, ROLLER, shinRoller, UP } from '../lib/equipment.js';
 
 /* ── Materials ────────────────────────────────────────────────────────── */
 export function makeMaterials(dark) {
@@ -330,7 +330,21 @@ export function buildProps(group, ex, mat, ox) {
       continue;
     } else if (p.t === 'grip') {
       const g = add(new THREE.Mesh(cyl(1.4), mat.chrome));
-      updates.push((R) => rod(g, gripBar(R)));
+      updates.push((R) => rod(g, gripBar(R, p.mount ? POST_BAR : undefined)));
+      if (p.mount === 'post') {
+        const caps = [0, 1].map(() => add(new THREE.Mesh(cyl(2, 12), mat.foam)));
+        updates.push((R) => {
+          const b = gripBar(R, POST_BAR); const ax = v.norm(v.sub(b.b, b.a));
+          rod(caps[0], { a: b.a, b: v.add(b.a, v.mul(ax, 3)) }); rod(caps[1], { a: v.sub(b.b, v.mul(ax, 3)), b: b.b });
+        });
+        // Handle bar on an upright, tied to the bench by a floor rail (lying leg curl).
+        const post = add(new THREE.Mesh(cyl(2.2, 12), mat.frame));
+        const hub = add(new THREE.Mesh(cyl(2.8, 14), mat.frame));
+        const q0 = gripPost(ex, R0, ox);
+        if (q0.rail) rod(add(new THREE.Mesh(cyl(1.8, 10), mat.frame)), q0.rail);
+        placeBox(add(unitBox(mat.frame)), [q0.post.a[0], 1.5, 0], [1, 0, 0], UP, [12, 3, 22]);
+        updates.push((R) => { const q = gripPost(ex, R, ox); rod(post, q.post); rod(hub, q.hub); });
+      }
     } else if (p.t === 'cable') {
       const from = pulleyAt(ex, p, ox);
       // The column stands beyond the pulley, away from the athlete.
@@ -358,9 +372,19 @@ export function buildProps(group, ex, mat, ox) {
       // from the floor (decline bench leg hold-down).
       const rl = add(new THREE.Mesh(new THREE.CapsuleGeometry(ROLLER.r, ROLLER.half * 2, 6, 16), mat.foam)); rl.rotation.x = Math.PI / 2;
       const axle = add(new THREE.Mesh(cyl(1.3, 10), mat.chrome));
-      const zo = Math.max(R0.J.knee1[2], R0.J.ankle1[2]) + 13;
+      // Outside the legs on the camera's (+Z) side, whichever leg lies there (face down it is the left).
+      const zo = Math.max(...['knee1', 'knee-1', 'ankle1', 'ankle-1'].map((k) => R0.J[k][2])) + 13;
       if (p.lever) {
-        const k0 = shinRoller(p, R0).k;
+        const fr = leverFrame(ex, p, ox); const { k0 } = fr;
+        // The post stands on a floor rail to the nearest bench leg; `plate`: the lever carries
+        // a weight plate near its pivot (the machine's load), where it hides nothing that matters.
+        const leg = nearestLeg(ex, k0[0], ox);
+        if (leg != null) rod(add(new THREE.Mesh(cyl(1.8, 10), mat.frame)), { a: [k0[0], 1.6, zo + 2], b: [leg, 1.6, 0] });
+        if (p.plate) {
+          const horn = add(new THREE.Mesh(cyl(1.5, 10), mat.chrome));
+          const plate = add(new THREE.Mesh(plateGeometry(LEVER_PLATE.r, LEVER_PLATE.thick), mat.plate)); plate.rotation.x = Math.PI / 2;
+          updates.push((R) => { const q = leverPlate(p, R, fr); rod(horn, q.horn); plate.position.set(...q.plate.c); });
+        }
         const hub = add(new THREE.Mesh(cyl(5, 18), mat.frame)); hub.rotation.x = Math.PI / 2; hub.scale.y = 5; hub.position.set(k0[0], k0[1], zo);
         stretchBetween(add(new THREE.Mesh(cyl(2.4, 12), mat.frame)), [k0[0], 0, zo + 2], [k0[0], k0[1], zo + 2]);
         placeBox(add(unitBox(mat.frame)), [k0[0], 1.5, zo + 2], [1, 0, 0], UP, [26, 3, 10]);
@@ -375,6 +399,10 @@ export function buildProps(group, ex, mat, ox) {
         const { c } = shinRoller(p, R0);
         rl.position.set(...c); stretchBetween(axle, [c[0], c[1], -zo], [c[0], c[1], zo]);
         for (const z of [-zo, zo]) stretchBetween(add(new THREE.Mesh(cyl(2.2, 12), mat.frame)), [c[0], 0, z], [c[0], c[1], z]);
+        // A floor bar joins the two uprights and a rail ties it to the nearest bench leg.
+        rod(add(new THREE.Mesh(cyl(1.8, 10), mat.frame)), { a: [c[0], 1.6, -zo], b: [c[0], 1.6, zo] });
+        const leg = nearestLeg(ex, c[0], ox);
+        if (leg != null) rod(add(new THREE.Mesh(cyl(1.8, 10), mat.frame)), { a: [c[0], 1.6, 0], b: [leg, 1.6, 0] });
       }
       continue;
     } else if (p.t === 'pecdeck') {

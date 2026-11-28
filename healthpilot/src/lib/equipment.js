@@ -27,6 +27,33 @@ export function shinRoller(p, R) {
   return { k, c, a: v.add(c, [0, 0, -ROLLER.half]), b: v.add(c, [0, 0, ROLLER.half]), r: ROLLER.r };
 }
 
+/**
+ * The lever that carries a shin roller (`pad` with `lever`: leg extension, leg curls). It
+ * pivots beside the knees at the start pose, on the camera's (+Z) side just outside the legs.
+ */
+export function leverFrame(ex, p, ox) {
+  const R0 = rig(ex, 0, ox);
+  const zo = Math.max(...['knee1', 'knee-1', 'ankle1', 'ankle-1'].map((k) => R0.J[k][2])) + 13;
+  return { k0: shinRoller(p, R0).k, zo };
+}
+/** Weight plate on a horn sticking out from the lever near its pivot (`plate: true`): the machine's load. */
+export const LEVER_PLATE = { r: 8, thick: 3.4, at: 0.4, out: 7 };
+export function leverPlate(p, R, fr) {
+  const { c } = shinRoller(p, R);
+  const a = [fr.k0[0], fr.k0[1], fr.zo]; const d = v.sub([c[0], c[1], fr.zo], a);
+  const m = v.add(a, v.mul(d, LEVER_PLATE.at));
+  const ax = v.norm(d);
+  return {
+    plate: { c: v.add(m, [0, 0, LEVER_PLATE.out]), ax, ay: [-ax[1], ax[0], 0], size: [2 * LEVER_PLATE.r, 2 * LEVER_PLATE.r, LEVER_PLATE.thick] },
+    horn: { a: v.add(m, [0, 0, 1.5]), b: v.add(m, [0, 0, LEVER_PLATE.out + 4]), r: 1.5 },
+  };
+}
+/** X of the bench leg (a thin upright `line`) nearest x, where it meets the floor; null if none. */
+export function nearestLeg(ex, x, ox) {
+  const legs = (ex.props || []).filter((q) => q.t === 'line' && !q.kind && q.w <= 6 && !q.z).map((q) => (q.pts[0][1] > q.pts[1][1] ? q.pts[0] : q.pts[1])[0] - ox);
+  return legs.length ? legs.reduce((a, b) => (Math.abs(a - x) < Math.abs(b - x) ? a : b)) : null;
+}
+
 /** Pec deck: the swing arms turn about upright axes above the shoulders, hung from a beam at `top`. */
 export function pecDeckFrame(ex, ox) {
   const R0 = rig(ex, 0, ox); const R1 = rig(ex, 1, ox);
@@ -99,10 +126,26 @@ export function cablePath(ex, p, R, from) {
   return { wire: { a: from, b: to, r: 0.55 }, knot: to, tails: [1, -1].map((s) => ({ a: to, b: grip(R, s), r: 1.15 })) };
 }
 
-/** A straight bar between the fists (`grip` prop): along Z through their midpoint. */
-export function gripBar(R) {
-  const c = midGrip(R); const half = Math.abs(R.J.grip1[2] - R.J['grip-1'][2]) / 2 + 7;
+/** A straight bar between the fists (`grip` prop): along Z through their midpoint, `extra` past each fist's grip point. */
+export function gripBar(R, extra = 7) {
+  const c = midGrip(R); const half = Math.abs(R.J.grip1[2] - R.J['grip-1'][2]) / 2 + extra;
   return { a: [c[0], c[1], -half], b: [c[0], c[1], half], r: 1.4 };
+}
+
+/**
+ * A handle bar on a post (`grip` with `mount: 'post'`: lying leg curl). The bar in the
+ * fists stands on an upright from the floor, and a floor rail ties the upright to the
+ * nearest bench leg so the handles read as part of the machine.
+ */
+export const POST_BAR = 11; // the post-mounted bar runs on past the fists to rubber end caps
+export function gripPost(ex, R, ox) {
+  const c = midGrip(R);
+  const leg = nearestLeg(ex, c[0], ox);
+  return {
+    post: { a: [c[0], 0, 0], b: [c[0], c[1], 0], r: 2.2 },
+    hub: { a: [c[0], c[1], -3.2], b: [c[0], c[1], 3.2], r: 2.8 },
+    rail: leg == null ? null : { a: [c[0], 1.6, 0], b: [leg, 1.6, 0], r: 1.8 },
+  };
 }
 
 /**
@@ -114,6 +157,7 @@ export function machineParts(ex, R, ox) {
   const pads = []; const rods = [];
   for (const p of ex.props || []) {
     if (p.t === 'pad' && (p.lever || p.hold)) { const r = shinRoller(p, R); pads.push({ key: 'roller', capsule: r }); }
+    if (p.t === 'pad' && p.lever && p.plate) pads.push({ key: 'leverplate', box: leverPlate(p, R, leverFrame(ex, p, ox)).plate });
     if (p.t === 'pecdeck') {
       const fr = pecDeckFrame(ex, ox);
       for (const s of [1, -1]) { const q = pecPad(R, s, fr); pads.push({ key: `pecpad${s}`, box: q.pad }); rods.push({ key: `pecarm${s}`, ...q.arm }, { key: `pecdrop${s}`, ...q.drop }); }
@@ -127,7 +171,8 @@ export function machineParts(ex, R, ox) {
       const fr = pressFrame(ex, ox);
       for (const s of [1, -1]) rods.push({ key: `lever${s}`, ...pressArm(R, s, fr).lever });
     }
-    if (p.t === 'grip' && !p.kind) rods.push({ key: 'bar', ...gripBar(R) });
+    if (p.t === 'grip' && !p.kind) rods.push({ key: 'bar', ...gripBar(R, p.mount ? POST_BAR : undefined) });
+    if (p.t === 'grip' && !p.kind && p.mount === 'post') rods.push({ key: 'post', ...gripPost(ex, R, ox).post });
     if (p.t === 'cable') {
       const c = cablePath(ex, p, R, pulleyAt(ex, p, ox));
       rods.push({ key: 'cable', ...c.wire }, ...c.tails.map((t, i) => ({ key: `rope${i ? -1 : 1}`, ...t })));

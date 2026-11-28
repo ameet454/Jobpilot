@@ -272,6 +272,7 @@ export function rig(ex, t, ox = 150) {
   const J = {};
   const dbPair = ex.view !== 'front' && (ex.props || []).some((pr) => pr.t === 'dumbbell' && !pr.one && !pr.mid);
   const hint = {}; // front direction per limb bone, e.g. hint['ua1']
+  const zs = ex.prone ? -1 : 1; // which way the athlete's right side lies along Z
   let lowerF; let upperF;
 
   if (ex.view === 'front') {
@@ -301,33 +302,36 @@ export function rig(ex, t, ox = 150) {
     J.hip = W(j.hip, 0); J.waist = W(j.waist, 0); J.neck = W(j.neck, 0); J.head = W(j.head, 0);
     lowerF = front2d('torso', j.hip, j.waist, ex.prone);
     upperF = front2d('torso', j.waist, j.neck, ex.prone);
-    // +1 = the athlete's right side (nearest the default camera), -1 = left.
+    // +1 = the athlete's right side (nearest the default camera), -1 = left. Lying face
+    // down the body is turned over, so its right side is at -Z: limbs go on that side,
+    // or the trunk would be the mirror image of its limbs and tear at the shoulders and hips.
     const wide = p.wide ?? 1; // sumo / goblet stance: knees and feet further apart
-    for (const [s, src] of [[1, j], [-1, j.far]]) {
+    for (const [s0, src] of [[1, j], [-1, j.far]]) {
+      const s = s0 * zs;
       // Arms hang slightly out from the ribs (the elbow's carrying angle), and the
       // knees track out over the toes as the hip bends — both keep limbs off the trunk.
       const hipFlex = (Math.acos(Math.max(-1, Math.min(1, dot2(unit2(j.hip, src.knee), unit2(j.waist, j.hip))))) * 180) / Math.PI;
       const kneesOut = Math.max(0, Math.min(1, (hipFlex - 40) / 60)) * 9;
-      J[`shoulder${s}`] = W(j.neck, s * Z_SHOULDER);
+      J[`shoulder${s0}`] = W(j.neck, s * Z_SHOULDER);
       // `grip` overrides the hand half-width (sumo deadlift: hands inside the knees).
       // `ez` sets the elbow's half-width (pose.js shortens the 2-D arm to match).
-      J[`elbow${s}`] = W(src.elbow, s * (p.ez ?? (((s < 0 ? p.grip2 : null) ?? p.grip) ? (Z_SHOULDER + ((s < 0 ? p.grip2 : null) ?? p.grip)) / 2 : Z_SHOULDER + 4)));
-      J[`hand${s}`] = W(src.hand, s * ((s < 0 ? p.grip2 : null) ?? p.grip ?? Z_SHOULDER + 7));
+      J[`elbow${s0}`] = W(src.elbow, s * (p.ez ?? (((s0 < 0 ? p.grip2 : null) ?? p.grip) ? (Z_SHOULDER + ((s0 < 0 ? p.grip2 : null) ?? p.grip)) / 2 : Z_SHOULDER + 4)));
+      J[`hand${s0}`] = W(src.hand, s * ((s0 < 0 ? p.grip2 : null) ?? p.grip ?? Z_SHOULDER + 7));
       // A dumbbell hanging beside the leg: carry it a little out so the inner plate
       // clears the thigh instead of sinking into it (fades in below hip height).
-      if (dbPair && ((s < 0 ? p.grip2 : null) ?? p.grip) == null) {
-        const low = Math.max(0, Math.min(1, (J.hip[1] + 30 - J[`hand${s}`][1]) / 30));
-        J[`hand${s}`][2] += s * DB_OUT * low;
+      if (dbPair && ((s0 < 0 ? p.grip2 : null) ?? p.grip) == null) {
+        const low = Math.max(0, Math.min(1, (J.hip[1] + 30 - J[`hand${s0}`][1]) / 30));
+        J[`hand${s0}`][2] += s * DB_OUT * low;
       }
-      J[`hip${s}`] = W(j.hip, s * Z_HIP);
-      J[`knee${s}`] = W(src.knee, s * (Z_KNEE * wide + kneesOut));
-      J[`ankle${s}`] = W(src.ankle, s * Z_ANKLE * wide * (wide > 1 ? 1.15 : 1));
+      J[`hip${s0}`] = W(j.hip, s * Z_HIP);
+      J[`knee${s0}`] = W(src.knee, s * (Z_KNEE * wide + kneesOut));
+      J[`ankle${s0}`] = W(src.ankle, s * Z_ANKLE * wide * (wide > 1 ? 1.15 : 1));
       // Wider stances turn the toes out more (≈13° at 1.4, ≈17° at 1.8, ≈30° for sumo).
-      J[`toe${s}`] = W(src.toe, s * Z_ANKLE * wide * (wide > 1 ? 1.45 : 1));
-      hint[`ua${s}`] = front2d('ua', j.neck, src.elbow, ex.prone);
-      hint[`fa${s}`] = front2d('fa', src.elbow, src.hand, ex.prone);
-      hint[`th${s}`] = front2d('th', j.hip, src.knee, ex.prone);
-      hint[`sh${s}`] = front2d('sh', src.knee, src.ankle, ex.prone);
+      J[`toe${s0}`] = W(src.toe, s * Z_ANKLE * wide * (wide > 1 ? 1.45 : 1));
+      hint[`ua${s0}`] = front2d('ua', j.neck, src.elbow, ex.prone);
+      hint[`fa${s0}`] = front2d('fa', src.elbow, src.hand, ex.prone);
+      hint[`th${s0}`] = front2d('th', j.hip, src.knee, ex.prone);
+      hint[`sh${s0}`] = front2d('sh', src.knee, src.ankle, ex.prone);
     }
   }
 
@@ -343,7 +347,7 @@ export function rig(ex, t, ox = 150) {
     && Math.abs(blendPose(ex.A, ex.B, 1).ua - ex.A.ua) > 20;
   const delta = {};
   for (const s of [1, -1]) {
-    const sc = v.add(v.add(v.add(J.neck, v.mul(chest.f, SC_OFFSET[0])), v.mul(chest.u, SC_OFFSET[1])), [0, 0, s * SC_OFFSET[2]]);
+    const sc = v.add(v.add(v.add(J.neck, v.mul(chest.f, SC_OFFSET[0])), v.mul(chest.u, SC_OFFSET[1])), [0, 0, s * zs * SC_OFFSET[2]]);
     const sh0 = J[`shoulder${s}`];
     const arm = v.norm(v.sub(J[`elbow${s}`], sh0));
     const elevation = (Math.acos(Math.max(-1, Math.min(1, -v.dot(arm, chest.u)))) * 180) / Math.PI;
@@ -470,10 +474,11 @@ export const MUSCLE_OF = { obliques: 'abs', midback: 'lats' };
 export function muscles({ J, bones }) {
   const out = [];
   const torso = bones.find((b) => b.key === 'torso');
+  const zs = Math.sign(J.shoulder1[2]) || 1; // the right side is at -Z when lying face down
   for (const [id, parts] of Object.entries(TORSO_PARTS)) {
     for (const s of [1, -1]) {
       parts.forEach((p, i) => {
-        const c = v.add(v.add(v.lerp(torso.a, torso.b, p.t), v.mul(torso.f, p.fo)), [0, 0, s * p.lo]);
+        const c = v.add(v.add(v.lerp(torso.a, torso.b, p.t), v.mul(torso.f, p.fo)), [0, 0, s * zs * p.lo]);
         out.push({ muscle: MUSCLE_OF[id] || id, id: `${id}${i}${s}`, center: c, basis: torso, r: p.r });
       });
     }
@@ -481,7 +486,7 @@ export function muscles({ J, bones }) {
   for (const s of [1, -1]) {
     const sh = J[`shoulder${s}`];
     const ua = bones.find((b) => b.key === 'ua' && b.side === s);
-    out.push({ muscle: 'shoulders', id: `delt${s}`, center: v.add(v.add(sh, v.mul(ua.u, 3)), [0, 0, s * 2.5]), basis: ua, r: [8, 7.2, 7.2] });
+    out.push({ muscle: 'shoulders', id: `delt${s}`, center: v.add(v.add(sh, v.mul(ua.u, 3)), [0, 0, s * zs * 2.5]), basis: ua, r: [8, 7.2, 7.2] });
     for (const [id, { bone, parts }] of Object.entries(LIMB_PARTS)) {
       const b = bones.find((x) => x.key === bone && x.side === s);
       parts.forEach((p, i) => {

@@ -36,6 +36,17 @@ function illusLight(scene, keyPos = [180, 320, 160]) {
 }
 
 /** Trim transparent margins, then fit the content into a w×h frame with a little padding. */
+/** Does anything drawn touch the edge of the render (equipment running out of frame)? */
+function touchesEdge(src) {
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d'); g.drawImage(src, 0, 0);
+  const { data: px } = g.getImageData(0, 0, c.width, c.height);
+  const on = (x, y) => px[(y * c.width + x) * 4 + 3] > 20;
+  for (let x = 0; x < c.width; x += 1) if (on(x, 0) || on(x, c.height - 1)) return true;
+  for (let y = 0; y < c.height; y += 1) if (on(0, y) || on(c.width - 1, y)) return true;
+  return false;
+}
+
 function cropToContent(src, w, h) {
   const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
   const g = c.getContext('2d'); g.drawImage(src, 0, 0);
@@ -77,12 +88,18 @@ if (only !== 'map') {
     const R = rig(ex, THUMB_T[ex.id] ?? 1, ox);
     poseBody(body, R); update(R);
     const cam = new THREE.PerspectiveCamera(30, RW / RH, 1, 5000);
-    const { az, el } = defaultView(ex); const d = size * 2.4;
+    const { az, el } = defaultView(ex); let d = size * 2.4;
     const a = (az * Math.PI) / 180; const e = (el * Math.PI) / 180;
-    cam.position.set(Math.cos(e) * Math.cos(a) * d, cy + Math.sin(e) * d, Math.cos(e) * Math.sin(a) * d);
-    cam.lookAt(0, cy, 0);
     renderer.setClearColor(0x000000, 0);
-    renderer.render(scene, cam);
+    // The framing fits the body; step back while equipment still runs out of the frame, so
+    // nothing in the thumbnail is cut off flat (the crop below zooms back in on the content).
+    for (let k = 0; ; k += 1) {
+      cam.position.set(Math.cos(e) * Math.cos(a) * d, cy + Math.sin(e) * d, Math.cos(e) * Math.sin(a) * d);
+      cam.lookAt(0, cy, 0);
+      renderer.render(scene, cam);
+      if (k === 6 || !touchesEdge(renderer.domElement)) { if (k) log(`thumb ${ex.id}: stepped back ${k}×`); break; }
+      d *= 1.15;
+    }
     const url = cropToContent(renderer.domElement, 480, 360);
     show(url, 160);
     await save(`thumbs/${ex.id}.webp`, url);
