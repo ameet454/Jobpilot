@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { BACK_MUSCLES, backBarPoint, DUMBBELL, dumbbellAt, FLOOR_Y, rig, v } from '../lib/rig3d.js';
+import { BACK_MUSCLES, backBarPoint, DUMBBELL, dumbbellAt, FLOOR_Y, frontBarPoint, rig, v } from '../lib/rig3d.js';
 import { cablePath, gripBar, hackSled, pecDeckFrame, pecPad, pressArm, pressFrame, pulleyAt, ROLLER, shinRoller, UP } from '../lib/equipment.js';
 
 /* ── Materials ────────────────────────────────────────────────────────── */
@@ -289,6 +289,7 @@ export function buildProps(group, ex, mat, ox) {
       updates.push((R) => {
         let base = p.at === 'neck' ? R.J.neck : p.at === 'hip' ? R.J.hip : mid(R);
         if (p.at === 'back') base = backBarPoint(R.J, R.bones.find((x) => x.key === 'chest'));
+        if (p.at === 'front') base = frontBarPoint(R.J, R.bones.find((x) => x.key === 'chest'));
         g.position.set(base[0] + (p.dx || 0), base[1] - (p.dy || 0), 0);
       });
     } else if (p.t === 'dumbbell') {

@@ -14,7 +14,7 @@
  *
  * 3-D only (see lib/rig3d.js): shrug (extra collarbone lift, degrees), wide
  * (stance width, 1 = hip width), grip (hand half-width), ez (elbow half-width; the
- * arm keeps its length), roll (palms turned in, degrees). Front view only: seated (thighs point at the
+ * arm keeps its length), palm (hand turned on the forearm: 0 neutral, 90 underhand, -90 overhand). Front view only: seated (thighs point at the
  * viewer), arc (elbows and hands swing forward so arm bones keep their length).
  */
 // Proportions measured from the BodyParts3D skeleton, scaled to a torso of 66.
@@ -125,7 +125,7 @@ export function frontJoints(p) {
 }
 
 const lerp = (a, b, t) => a + (b - a) * t;
-const ANGLES = ['torso', 'spine', 'head', 'ua', 'fa', 'th', 'sh', 'foot', 'ua2', 'fa2', 'th2', 'sh2', 'foot2', 'uaLen', 'reach', 'shrug', 'wide', 'grip', 'grip2', 'ez', 'roll'];
+const ANGLES = ['torso', 'spine', 'head', 'ua', 'fa', 'th', 'sh', 'foot', 'ua2', 'fa2', 'th2', 'sh2', 'foot2', 'uaLen', 'reach', 'shrug', 'wide', 'grip', 'grip2', 'ez', 'palm'];
 
 /** Blend two key poses (t = 0 → a, t = 1 → b). */
 export function blendPose(a, b, t) {
@@ -209,7 +209,17 @@ function load2d(ex, j, p) {
     const [ux, uy] = dir(upper);
     return [j.neck[0] + 9 * uy + 3 * ux, j.neck[1] - 9 * ux + 3 * uy];
   }
-  return move(j.hand, p.fa, 11.5);
+  if (bar?.at === 'front') { // racked on the front of the shoulders (rig3d frontBarPoint)
+    const [ux, uy] = dir(upper);
+    return [j.neck[0] - 12 * uy - ux, j.neck[1] + 12 * ux - uy];
+  }
+  // The fist's grip point (rig3d GRIP), 11 along the hand and, seen from the side, to the
+  // palm's side of it: 5.3 forward of the forearm underhand, behind it overhand, 1 when neutral.
+  const pr = ((p.palm ?? 0) * Math.PI) / 180;
+  const k = Math.cos(pr) + 5.3 * Math.sin(pr);
+  const [dx, dy] = dir(p.fa);
+  const g = move(j.hand, p.fa, 11);
+  return [g[0] + dy * k, g[1] - dx * k];
 }
 
 /** Two-bone reach in 2-D (used for hanging moves): from `base` put the far end at `target`; returns the middle joint closest to `near`. */

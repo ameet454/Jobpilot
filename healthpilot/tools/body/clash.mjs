@@ -147,7 +147,7 @@ export function dumbbellClashes(ex, R, S) {
  * anywhere except inside the fists that hold them.
  */
 const tri = D.index;
-const nearGrip = 11;
+const nearGrip = 13; // a fist is about 12 long: a cable or bar leaving it is not inside the arm
 /** Does segment a→b cross triangle (p, q, r)? Möller–Trumbore, limited to the segment. */
 function segHitsTri(a, d, p, q, r) {
   const e1 = v.sub(q, p); const e2 = v.sub(r, p); const h = v.cross(d, e2); const det = v.dot(e1, h);
@@ -209,6 +209,85 @@ export function machineClashes(ex, R, S, ox) {
   return out;
 }
 
+/*
+ * Bars in the fists. The fist closes around its knuckle line (the hand bone's f axis), so a
+ * bar is held when it runs along that line through the grip point; anything else goes
+ * through the palm or the back of the hand. The palm and back of the hand are the part of
+ * the hand that moves rigidly in the palms-flat morph (only the wrist bends); the fingers
+ * and thumb uncurl and are allowed to wrap the bar.
+ */
+const handPalm = new Uint8Array(n);
+{
+  const wOn = (i, name) => { let w = 0; for (let k = 0; k < 4; k += 1) if (meta.bones[D.skinIndex[i * 4 + k]] === name) w += D.skinWeight[i * 4 + k] / 255; return w; };
+  const polar = (M0) => {
+    let M = M0;
+    const inv = (A) => {
+      const [[p, q, w], [d, e, f], [g, h, k]] = A; const det = p * (e * k - f * h) - q * (d * k - f * g) + w * (d * h - e * g);
+      return [[(e * k - f * h) / det, (w * h - q * k) / det, (q * f - w * e) / det], [(f * g - d * k) / det, (p * k - w * g) / det, (w * d - p * f) / det], [(d * h - e * g) / det, (q * g - p * h) / det, (p * e - q * d) / det]];
+    };
+    for (let it = 0; it < 40; it += 1) { const T = inv(M); M = M.map((row, r) => row.map((x, c) => (x + T[c][r]) / 2)); }
+    return M;
+  };
+  for (const s of [1, -1]) {
+    const fr = rest[meta.bones.indexOf(`hand${s}`)];
+    const loc = (p) => { const q = v.sub(p, fr.a); return [v.dot(q, fr.u), v.dot(q, fr.f), v.dot(q, fr.l) * s]; };
+    const ids = []; const A = []; const B = [];
+    for (let i = 0; i < n; i += 1) {
+      if (wOn(i, `hand${s}`) < 0.5) continue;
+      ids.push(i); A.push(loc(P3(D.position, i))); B.push(loc(v.add(P3(D.position, i), P3(D.flat, i))));
+    }
+    // Fit the wrist's turn on the back of the hand near the wrist, then keep what follows it.
+    const ref = A.map((_, k) => k).filter((k) => A[k][0] < 7 && A[k][2] > -4.5 && Math.abs(A[k][1]) < 5);
+    const mean = (X) => [0, 1, 2].map((j) => ref.reduce((a, k) => a + X[k][j], 0) / ref.length);
+    const ca = mean(A); const cb = mean(B);
+    const M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (const k of ref) { const a = v.sub(A[k], ca); const b = v.sub(B[k], cb); for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) M[r][c] += b[r] * a[c]; }
+    const Rm = polar(M);
+    ids.forEach((i, k) => {
+      const a = v.sub(A[k], ca); const moved = v.add(cb, Rm.map((row) => row[0] * a[0] + row[1] * a[1] + row[2] * a[2]));
+      if (v.len(v.sub(B[k], moved)) < 1) handPalm[i] = s > 0 ? 1 : 2;
+    });
+  }
+}
+/** The bars a pose holds, as { s (hand), a, b (ends of the bar line), r }. */
+function heldBars(ex, R) {
+  const out = [];
+  const line = (s, c, ax, r) => out.push({ s, a: v.sub(c, v.mul(ax, 14)), b: v.add(c, v.mul(ax, 14)), r });
+  for (const p of ex.props || []) {
+    if (p.t === 'barbell' && (p.at === 'hand' || !p.at)) {
+      const c = v.lerp(R.J.grip1, R.J['grip-1'], 0.5);
+      for (const s of [1, -1]) line(s, [c[0], c[1], R.J[`grip${s}`][2]], [0, 0, 1], 1.25);
+    } else if (p.t === 'grip' && !p.kind) {
+      const c = v.lerp(R.J.grip1, R.J['grip-1'], 0.5);
+      for (const s of [1, -1]) line(s, [c[0], c[1], R.J[`grip${s}`][2]], [0, 0, 1], 1.4);
+    } else if (p.t === 'dumbbell' && !p.mid) {
+      for (const s of dumbbellHands(ex).filter((x, i, a) => a.indexOf(x) === i)) { const { c, ax } = dumbbellAt(R, s); line(s, c, ax, 1.25); }
+    }
+  }
+  return out;
+}
+/** Per hand holding a bar: angle (°) between the bar and the knuckle line, the grip point's distance from the bar, and palm points inside it. */
+export function gripChecks(ex, R, S) {
+  const out = {};
+  for (const bar of heldBars(ex, R)) {
+    const h = R.bones.find((b) => b.key === 'hand' && b.side === bar.s);
+    const ax = v.norm(v.sub(bar.b, bar.a));
+    const angle = (Math.acos(Math.min(1, Math.abs(v.dot(ax, h.f)))) * 180) / Math.PI;
+    const g = R.J[`grip${bar.s}`]; const dg = v.sub(g, bar.a);
+    const off = v.len(v.sub(dg, v.mul(ax, v.dot(dg, ax))));
+    let palm = 0;
+    for (let i = 0; i < n; i += 1) {
+      if (handPalm[i] !== (bar.s > 0 ? 1 : 2)) continue;
+      const d = v.sub(P3(S, i), bar.a); const t = v.dot(d, ax);
+      if (t < 0 || t > 28) continue;
+      if (v.len(v.sub(d, v.mul(ax, t))) < bar.r + 0.2) palm += 1;
+    }
+    const k = `hand${bar.s}`;
+    if (!out[k] || out[k].palm < palm || out[k].angle < angle) out[k] = { angle: +angle.toFixed(1), off: +off.toFixed(1), palm };
+  }
+  return out;
+}
+
 export function centreX(ex) {
   if (ex.view === 'front') return 150;
   const xs = []; for (const t of [0, 0.5, 1]) xs.push(...Object.values(rig(ex, t, 0).J).map((p) => p[0]));
@@ -222,17 +301,21 @@ export const BASE = STANDING;
 /** Worst body overlap above baseline, deepest equipment cut and floor sink over one rep. */
 export function analyse(ex, steps = 10) {
   const ox = centreX(ex);
-  const worst = {}; const props = {}; const dumbbells = {}; const pads = {}; const rods = {}; let floor = { depth: 0, t: 0 };
+  const worst = {}; const props = {}; const dumbbells = {}; const pads = {}; const rods = {}; const grips = {}; let floor = { depth: 0, t: 0 };
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps; const R = rig(ex, t, ox); const S = skin(R, ex.hands === 'flat');
     for (const [k, c] of Object.entries(clashes(R, S))) { const x = c - (BASE[k] || 0); if (!worst[k] || worst[k].c < x) worst[k] = { c: x, t }; }
     for (const [k, c] of Object.entries(dumbbellClashes(ex, R, S))) if (!dumbbells[k] || dumbbells[k].c < c) dumbbells[k] = { c, t };
     for (const pc of propClashes(ex, S, ox)) { const k = `${pc.prop}.${pc.seg}`; if (!props[k] || props[k].depth < pc.depth) props[k] = { ...pc, t }; }
+    for (const [k, g] of Object.entries(gripChecks(ex, R, S))) {
+      const w = grips[k];
+      if (!w || g.palm > w.palm || g.angle > w.angle || g.off > w.off) grips[k] = { angle: Math.max(g.angle, w?.angle ?? 0), off: Math.max(g.off, w?.off ?? 0), palm: Math.max(g.palm, w?.palm ?? 0), t };
+    }
     const mc = machineClashes(ex, R, S, ox);
     for (const [k, p] of Object.entries(mc.pads)) if (p.count >= 15 && (!pads[k] || pads[k].depth < p.depth)) pads[k] = { ...p, t };
     for (const [k, h] of Object.entries(mc.rods)) if (h && (!rods[k] || rods[k].hits < h)) rods[k] = { hits: h, t };
     if (!ex.noFloor) { const d = floorDepth(S); if (d > floor.depth) floor = { depth: +d.toFixed(1), t }; }
   }
-  return { body: worst, props, dumbbells, pads, rods, floor };
+  return { body: worst, props, dumbbells, pads, rods, grips, floor };
 }
 export { meta };

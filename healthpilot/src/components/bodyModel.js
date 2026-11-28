@@ -345,8 +345,9 @@ export function boneFrames(meta, R) {
       let f = v.sub(t.f, v.mul(u, v.dot(t.f, u))); f = v.norm(f);
       fr = { a: R.J.neck, u, f, l: v.norm(v.cross(u, f)) };
     } else if (name.startsWith('hand')) {
-      const fa = byKey[`fa${name.slice(4)}`];
-      fr = { ...fa, a: fa.b };
+      // The hand turns on the forearm (rig3d `palm`); older rigs without a hand bone use the forearm's frame.
+      const h = byKey[name]; const fa = byKey[`fa${name.slice(4)}`];
+      fr = h ? { ...h } : { ...fa, a: fa.b };
     } else {
       fr = byKey[name];
       if (!/^foot/.test(name)) stretch = v.len(v.sub(fr.b, fr.a)) / meta.rest[name].len;

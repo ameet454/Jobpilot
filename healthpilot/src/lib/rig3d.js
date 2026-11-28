@@ -10,24 +10,53 @@
 import { blendPose, frontJoints, LEN, motionPlan, motionPose, solvePose, WAIST } from './pose.js';
 
 export const FLOOR_Y = 241;
-// Fist centre relative to the wrist, in the forearm's frame [along, front, side], from tools/body/build_body.py.
-export const GRIP = [11.5, 1.3, -3];
 /*
- * Dumbbell shape, in the units of the grip axis. The closed fist spans about
- * -9.9..+5.3 along that axis from the grip point (thumb side negative on the right
- * hand), so the dumbbell is centred 2.3 towards the thumb and its plates start
- * 8.8 out: the fist sits between them with a finger's gap on each side.
+ * The hand. The body's fist closes around its front axis: the knuckle line runs along
+ * the hand bone's f, the palm faces -l (right hand; mirrored on the left). So whatever
+ * the fist holds runs along the hand's f, through the channel the curled fingers make
+ * (lib/hands.js opens it to fit a bar). GRIP is the centre of that channel relative to
+ * the wrist in the hand's frame: [along the hand, along the knuckle line, palm side · s].
  */
-export const DUMBBELL = { shift: -2.3, inner: 8.8, plateR: 6.2, plates: [2.6, 2.6], cap: 1.6 };
+export const GRIP = [11, 1, -5.3];
+/*
+ * Dumbbell shape, in the units of the grip axis (the knuckle line). The fist spans about
+ * -6.3..+5.7 along it from the grip point (index finger positive), so the handle is
+ * centred on the grip and its plates start 8.8 out, a finger's gap beyond the fist.
+ */
+export const DUMBBELL = { shift: 0, inner: 8.8, plateR: 6.2, plates: [2.6, 2.6], cap: 1.6 };
 /** Outer reach of the dumbbell from its centre along the handle. */
 export const DUMBBELL_HALF = DUMBBELL.inner + DUMBBELL.plates[0] + DUMBBELL.plates[1] + DUMBBELL.cap;
+/** Does the exercise hold a bar that keeps its line across the body (barbell, cable bar)? */
+const holdsLevelBar = (ex) => (ex.props || []).some((pr) => (pr.t === 'barbell' && pr.at !== 'hip' && pr.at !== 'neck') || (pr.t === 'grip' && !pr.kind));
+const holdsLevelDb = (ex) => ex.view !== 'front' && (ex.props || []).some((pr) => pr.t === 'dumbbell' && !pr.mid);
+/**
+ * The hand's frame for forearm frame `fa` ({u, f, l}, before any turn) on side s: turned
+ * on the forearm by `palm`, then, when it holds a bar that keeps its line (a barbell or
+ * cable bar, a dumbbell held level), bent at the wrist so the knuckle line lies along the
+ * bar instead of across it. Only knuckle lines already within 60° of the bar are bent, so
+ * a wrong palm setting still shows (and fails the clash test).
+ */
+function handFrame(ex, fa, s, palm) {
+  const turn = (palm ?? 0) * s;
+  let f = turn ? rotateAbout(fa.f, fa.u, turn) : fa.f;
+  let { u } = fa;
+  if ((holdsLevelBar(ex) && Math.abs(f[2]) > 0.5) || (holdsLevelDb(ex) && Math.abs(f[2]) > 0.7)) {
+    f = [0, 0, Math.sign(f[2])];
+    u = v.norm(v.sub(u, v.mul(f, v.dot(u, f))));
+  } else {
+    f = v.norm(v.sub(f, v.mul(u, v.dot(f, u))));
+  }
+  return { u, f, l: v.norm(v.cross(u, f)) };
+}
+/** The grip point (centre of the fist's channel) for a hand at wrist `w` with frame `h`. */
+const gripPoint = (w, h, s) => v.add(v.add(v.add(w, v.mul(h.u, GRIP[0])), v.mul(h.f, GRIP[1])), v.mul(h.l, GRIP[2] * s));
+
 /** Centre and handle axis of the dumbbell in hand `s` (1 = right, -1 = left). */
 export function dumbbellAt(R, s) {
-  let ax = v.norm(R.axes[`grip${s}`]);
-  // Palms forward or back (handle across the body): lifters keep the handle level
-  // through the rep instead of letting it roll with the forearm.
-  if (R.view !== 'front' && Math.abs(ax[2]) > 0.7) ax = [0, 0, Math.sign(ax[2])];
-  return { c: v.add(R.J[`grip${s}`], v.mul(ax, DUMBBELL.shift * s)), ax };
+  // The hand already keeps a handle across the body level (handFrame), so the handle
+  // runs along the knuckle line.
+  const ax = v.norm(R.axes[`grip${s}`]);
+  return { c: v.add(R.J[`grip${s}`], v.mul(ax, DUMBBELL.shift)), ax };
 }
 // Half-widths measured from the BodyParts3D skeleton (same scale as pose.js LEN).
 const Z_SHOULDER = 22;
@@ -54,6 +83,10 @@ const dot2 = (a, b) => a[0] * b[0] + a[1] * b[1];
 /** Where a bar resting on the upper back sits, given the chest frame. */
 export function backBarPoint(J, chest) {
   return v.add(v.add(J.neck, v.mul(chest.f, -9)), v.mul(chest.u, 3));
+}
+/** Where a bar racked on the front of the shoulders sits (front squat): on the front delts, in front of the throat. */
+export function frontBarPoint(J, chest) {
+  return v.add(v.add(J.neck, v.mul(chest.f, 12)), v.mul(chest.u, -1));
 }
 
 /** Orthonormal frame for a bone: u along it, f its "front" (chest / quad side), l = u × f. */
@@ -127,7 +160,7 @@ function elbowFor(S, W, E, l1, l2) {
   if (v.len(pole) < 1e-6) pole = [0, -1, 0];
   return v.add(v.add(S, v.mul(dn, a)), v.mul(v.norm(pole), h));
 }
-function clearBar(ex, J, upperF, hint) {
+function clearBar(ex, J, upperF, hint, palm) {
   if (!ex.props?.some((p) => p.t === 'barbell' && p.at === 'hand') || ex.A.anchor === 'hand') return;
   const trunkF = frame(J.hip, J.neck, upperF).f;
   const vols = [(q) => [exitDepth(q, J.hip, J.neck, trunkF, (t) => lerpRow(TRUNK, t)), trunkF]];
@@ -169,8 +202,8 @@ function clearBar(ex, J, upperF, hint) {
     const need = (14.8 + BAR_R) * Math.sqrt(a) - v.dot(d, hf);
     return [Math.abs(v.dot(d, hf)) < (14.8 + BAR_R) * Math.sqrt(a) ? need + 0.2 : 0, hf];
   });
-  // The bar runs between the fists, which sit GRIP[0] beyond the wrists along the forearms.
-  const grip = (k) => v.add(J[`hand${k}`], v.mul(v.norm(v.sub(J[`hand${k}`], J[`elbow${k}`])), GRIP[0]));
+  // The bar runs between the fists' grip points.
+  const grip = (k) => gripPoint(J[`hand${k}`], handFrame(ex, frame(J[`elbow${k}`], J[`hand${k}`], hint[`fa${k}`]), k, palm), k);
   for (let pass = 0; pass < 8; pass += 1) {
     const g1 = grip(1); const g2 = grip(-1);
     let worst = 0; let dirW = null;
@@ -205,6 +238,7 @@ function balanceLine(ex) {
   const load = (R) => {
     const bar = ex.props?.find((pr) => pr.t === 'barbell');
     if (bar?.at === 'back') return backBarPoint(R.J, R.bones.find((b) => b.key === 'chest'));
+    if (bar?.at === 'front') return frontBarPoint(R.J, R.bones.find((b) => b.key === 'chest'));
     return v.lerp(R.J.grip1, R.J['grip-1'], 0.5);
   };
   const to2d = (q) => [q[0], FLOOR_Y - q[1]];
@@ -366,7 +400,7 @@ export function rig(ex, t, ox = 150) {
       J[`hand${s}`] = v.add(J[`elbow${s}`], v.mul(v.norm(v.sub(H, J[`elbow${s}`])), LEN.forearm));
     }
   }
-  clearBar(ex, J, upperF, hint);
+  clearBar(ex, J, upperF, hint, p.palm);
 
   const bones = [
     { key: 'torso', side: 0, a: J.hip, b: J.neck, ...frame(J.hip, J.neck, upperF) },
@@ -378,22 +412,28 @@ export function rig(ex, t, ox = 150) {
     const add = (key, a, b, h) => bones.push({ key, side: s, a, b, ...frame(a, b, h) });
     add('girdle', J[`sc${s}`], J[`shoulder${s}`], fc);
     add('ua', J[`shoulder${s}`], J[`elbow${s}`], hint[`ua${s}`]);
-    // `roll`: degrees the palm turns in toward the body (90 = neutral, thumbs up:
-    // hammer curl, lateral raise). The fist and whatever it holds turn with it.
+    // `palm`: how the hand is turned on the forearm. 0 = neutral (palms facing in, the
+    // knuckle line along the forearm's front: hammer curl, dumbbells at the sides),
+    // 90 = underhand (palms toward the forearm's front: curls, chin-ups), -90 = overhand
+    // (bench press, rows, pull-ups). The forearm takes half the turn, the hand the rest,
+    // as the radius rolls over the ulna.
     const fu = v.norm(v.sub(J[`hand${s}`], J[`elbow${s}`]));
     const ff = frame(J[`elbow${s}`], J[`hand${s}`], hint[`fa${s}`]).f;
-    add('fa', J[`elbow${s}`], J[`hand${s}`], p.roll ? rotateAbout(ff, fu, -s * p.roll) : ff);
+    const turn = (p.palm ?? 0) * s;
+    add('fa', J[`elbow${s}`], J[`hand${s}`], turn ? rotateAbout(ff, fu, turn / 2) : ff);
+    const hf = handFrame(ex, frame(J[`elbow${s}`], J[`hand${s}`], hint[`fa${s}`]), s, p.palm);
+    bones.push({ key: 'hand', side: s, a: J[`hand${s}`], b: v.add(J[`hand${s}`], v.mul(hf.u, 10)), ...hf });
     add('th', J[`hip${s}`], J[`knee${s}`], hint[`th${s}`]);
     add('sh', J[`knee${s}`], J[`ankle${s}`], hint[`sh${s}`]);
     // The top of the foot faces back up the shin.
     add('foot', J[`ankle${s}`], J[`toe${s}`], ex.view === 'front' ? [0, 1, 0] : v.sub(J[`knee${s}`], J[`ankle${s}`]));
   }
-  // Centre of the closed fist: where bars, dumbbells and handles sit.
+  // The grip channel: where bars, dumbbells and handles sit, running along the knuckle line.
   const axes = {};
   for (const s of [1, -1]) {
-    const fa = bones.find((b) => b.key === 'fa' && b.side === s);
-    J[`grip${s}`] = v.add(v.add(v.add(fa.b, v.mul(fa.u, GRIP[0])), v.mul(fa.f, GRIP[1])), v.mul(fa.l, GRIP[2] * s));
-    axes[`grip${s}`] = fa.l;
+    const h = bones.find((b) => b.key === 'hand' && b.side === s);
+    J[`grip${s}`] = gripPoint(h.a, h, s);
+    axes[`grip${s}`] = h.f;
   }
   return { J, bones, axes, view: ex.view || 'side' };
 }

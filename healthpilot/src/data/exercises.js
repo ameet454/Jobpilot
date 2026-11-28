@@ -361,7 +361,7 @@ export const EXERCISES = [
     alts: ['lat-pulldown', 'pull-up'],
     props: [{ t: 'cable', from: [262, 8], to: 'hand' }, { t: 'grip', at: 'hand' }],
     A: { ...STAND, torso: -70, th: 85, sh: 95, ua: -40, fa: -42 },
-    B: { ...STAND, torso: -70, th: 85, sh: 95, ua: 95, fa: 95 },
+    B: { ...STAND, torso: -70, th: 85, sh: 95, ua: 88, fa: 88 },
   },
   {
     id: 'good-morning', name: 'Barbell Good Morning', equipment: 'Barbell + rack', level: 'Intermediate',
@@ -431,8 +431,8 @@ export const EXERCISES = [
     breathe: 'Out as you raise, in as you lower.',
     alts: ['upright-row', 'front-raise', 'face-pull'],
     props: [{ t: 'dumbbell', at: 'hand' }, { t: 'dumbbell', at: 'handL' }],
-    A: { at: [150, 133], torso: -90, ua: 80, fa: 84, th: 87, sh: 89, roll: 90 },
-    B: { at: [150, 133], torso: -90, ua: 0, fa: 5, th: 87, sh: 89, roll: 90 },
+    A: { at: [150, 133], torso: -90, ua: 80, fa: 84, th: 87, sh: 89 },
+    B: { at: [150, 133], torso: -90, ua: 0, fa: 5, th: 87, sh: 89 },
   },
   {
     id: 'face-pull', name: 'Cable Face Pull', equipment: 'Cable + rope', level: 'Beginner',
@@ -570,8 +570,8 @@ export const EXERCISES = [
     breathe: 'Out on the way up, in on the way down.',
     alts: ['db-curl', 'barbell-curl'],
     props: [{ t: 'dumbbell', at: 'hand' }],
-    A: { ...STAND, ua: 90, fa: 90, roll: 90 },
-    B: { ...STAND, ua: 85, fa: -75, roll: 90 },
+    A: { ...STAND, ua: 90, fa: 90 },
+    B: { ...STAND, ua: 85, fa: -65 },
   },
   {
     id: 'triceps-pushdown', name: 'Triceps Pushdown', equipment: 'Cable + bar or rope', level: 'Beginner',
@@ -587,8 +587,8 @@ export const EXERCISES = [
     breathe: 'Out as you push, in as it comes back.',
     alts: ['cable-kickback', 'overhead-triceps', 'dips'],
     props: [{ t: 'cable', from: [196, 6], to: 'hand' }, { t: 'grip', at: 'hand' }],
-    A: { ...STAND, torso: -80, ua: 100, fa: -40 },
-    B: { ...STAND, torso: -80, ua: 92, fa: 82 },
+    A: { ...STAND, torso: -78, ua: 100, fa: -40 },
+    B: { ...STAND, torso: -78, ua: 90, fa: 76 },
   },
   {
     id: 'overhead-triceps', name: 'Overhead Triceps Extension', equipment: 'Dumbbell', level: 'Beginner',
@@ -604,8 +604,8 @@ export const EXERCISES = [
     breathe: 'In as you lower, out as you press.',
     alts: ['skull-crusher', 'triceps-pushdown'],
     props: [{ t: 'dumbbell', at: 'hand', mid: true, drop: 7 }],
-    A: { ...STAND, ua: -100, fa: 120, grip: 11, ez: 22, roll: 90 },
-    B: { ...STAND, ua: -100, fa: 265, grip: 11, ez: 22, roll: 90 },
+    A: { ...STAND, ua: -100, fa: 120, grip: 11, ez: 22, palm: 90 },
+    B: { ...STAND, ua: -100, fa: 265, grip: 11, ez: 22, palm: 90 },
   },
   {
     id: 'db-curl', name: 'Dumbbell Curl', equipment: 'Dumbbells', level: 'Beginner',
@@ -674,7 +674,7 @@ export const EXERCISES = [
     alts: ['overhead-triceps', 'close-grip-bench', 'triceps-pushdown'],
     props: [{ t: 'line', pts: [[50, 199], [190, 199]], w: 10 }, { t: 'line', pts: [[64, 203], [64, 240]], w: 6 }, { t: 'line', pts: [[176, 203], [176, 240]], w: 6 }, { t: 'barbell', at: 'hand', r: 12 }],
     A: { at: [150, 177], torso: 180, head: 0, ua: -100, fa: 150, th: 10, sh: 92, foot: 0 },
-    B: { at: [150, 177], torso: 180, head: 0, ua: -100, fa: -95, th: 10, sh: 92, foot: 0 },
+    B: { at: [150, 177], torso: 180, head: 0, ua: -100, fa: 265, th: 10, sh: 92, foot: 0 },
   },
   {
     id: 'close-grip-bench', name: 'Close-grip Bench Press', equipment: 'Barbell + flat bench', level: 'Intermediate',
@@ -866,8 +866,8 @@ export const EXERCISES = [
     breathe: 'In as you lower, out as you stand.',
     alts: ['back-squat', 'front-squat', 'leg-press'],
     props: [{ t: 'dumbbell', at: 'hand', mid: true, drop: 7 }],
-    A: { ...STAND, torso: -88, ua: 79.5, fa: -64, grip: 13, ez: 30, roll: 90, wide: 1.6 },
-    B: { ...STAND, torso: -62, th: 5, sh: 120, ua: 105.5, fa: -38, grip: 13, ez: 30, roll: 90, wide: 1.6 },
+    A: { ...STAND, torso: -88, ua: 79.5, fa: -64, grip: 13, ez: 31, wide: 1.6 },
+    B: { ...STAND, torso: -62, th: 5, sh: 120, ua: 105.5, fa: -38, grip: 13, ez: 31, wide: 1.6 },
   },
   {
     id: 'front-squat', name: 'Barbell Front Squat', equipment: 'Barbell + rack', level: 'Advanced',
@@ -882,7 +882,8 @@ export const EXERCISES = [
     mistakes: ['Elbows dropping — the bar rolls forward', 'Rounding the upper back', 'Heels lifting'],
     breathe: 'Breathe in and brace at the top, out at the top of each rep.',
     alts: ['back-squat', 'goblet-squat', 'hack-squat'],
-    props: [{ t: 'barbell', at: 'hand' }],
+    // Racked on the front of the shoulders, the hands beside it (a straight-wrist fist cannot cradle it).
+    props: [{ t: 'barbell', at: 'front' }],
     A: { ...STAND, torso: -88, ua: -8, fa: 180, wide: 1.8 },
     B: { ...STAND, torso: -62, th: 10, sh: 125, ua: -5, fa: 185, wide: 1.8 },
   },
@@ -1225,6 +1226,26 @@ const CAMERA = {
   'hip-thrust': { az: 60, el: 40 },
 };
 for (const ex of EXERCISES) if (CAMERA[ex.id] && !ex.cam) ex.cam = CAMERA[ex.id];
+
+/**
+ * Which way the palms face (rig3d `palm`): -90 overhand, 90 underhand, 0 neutral (palms
+ * facing in, the default: dumbbells at the sides, hammer curl, ropes, dip bars). A pair is
+ * [pose A, pose B] (Arnold press turns the hands as it presses). The fist's knuckle line
+ * then runs along the bar, so the bar sits in the grip instead of crossing the palm.
+ */
+const PALM = {
+  'bench-press': -90, 'incline-db-press': -90, 'incline-bench-press': -90, 'decline-bench-press': -90, 'db-bench-press': -90,
+  'machine-chest-press': -90, 'close-grip-bench': -90, 'skull-crusher': -90,
+  'lat-pulldown': -90, 'pull-up': -90, 'chin-up': 90, 'barbell-row': -90, 't-bar-row': -90, 'seated-cable-row': -90,
+  'straight-arm-pulldown': -90, 'triceps-pushdown': -90, deadlift: -90, 'sumo-deadlift': -90, 'romanian-deadlift': -90,
+  'good-morning': -90, 'back-squat': -90, 'front-squat': -90, 'hip-thrust': -90, 'hanging-leg-raise': -90,
+  'overhead-press': -90, 'upright-row': -90, 'front-raise': -90, 'db-shoulder-press': 90, 'arnold-press': [-90, 90],
+  'barbell-curl': 90, 'db-curl': 90, 'preacher-curl': 90, 'concentration-curl': 90,
+};
+for (const ex of EXERCISES) {
+  const p = PALM[ex.id]; if (p == null) continue;
+  for (const [k, i] of [['A', 0], ['B', 1]]) if (ex[k].palm == null) ex[k].palm = Array.isArray(p) ? p[i] : p;
+}
 
 /**
  * Layers that lie over another head in the anatomy: when the head underneath is

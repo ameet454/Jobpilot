@@ -83,6 +83,10 @@ function frontMuscles(id, j) {
 /* ── Props (barbell, bench, cable…) ──────────────────────────────────── */
 function propPoint(j, name, front) {
   if (front) return { hand: j.handR, handL: j.handL, neck: j.neck, hip: j.hip, knee: j.kneeR }[name];
+  if (name === 'front') { // racked on the front of the shoulders
+    const dx = j.neck[0] - j.waist[0]; const dy = j.neck[1] - j.waist[1]; const l = Math.hypot(dx, dy) || 1;
+    return [j.neck[0] + (-dy / l) * 12 - dx / l, j.neck[1] + (dx / l) * 12 - dy / l];
+  }
   if (name === 'back') { // on the upper back, behind the neck whatever the lean
     const dx = j.neck[0] - j.waist[0]; const dy = j.neck[1] - j.waist[1]; const l = Math.hypot(dx, dy) || 1;
     return [j.neck[0] - (-dy / l) * 8 + (dx / l), j.neck[1] - (dx / l) * 8 + (dy / l)];

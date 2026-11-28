@@ -15,6 +15,8 @@ import { outlineGroup, outlineSkinned, outlineWidth } from '/src/components/outl
 const q = new URLSearchParams(location.search);
 const ids = q.get('ex') === 'all' ? EXERCISES.map((e) => e.id) : (q.get('ex') || 'bench-press').split(',');
 // t=key: the pose the exercise thumbnails use (render-assets.html THUMB_T).
+// &focus=grip1 (or grip-1, head, …): close-up on that joint, &dist=40 sets how close.
+// &props=0 hides the equipment; &mark=1 draws each fist's grip axis (red), forearm front (green) and length (blue).
 const THUMB_T = { deadlift: 0.15, 'barbell-row': 1, plank: 0.5, 'mountain-climber': 0, 'bench-press': 0.3, 'db-bench-press': 0.3, 'incline-bench-press': 0.3, 'close-grip-bench': 0.3, 'pec-deck': 0.3, 'overhead-triceps': 0.5 };
 const ts = (q.get('t') || '0.3').split(',');
 const W = +(q.get('w') || 480), H = +(q.get('h') || 400);
@@ -40,7 +42,7 @@ for (const id of ids) for (const t0 of ts) for (const vw of (VIEWS.length ? VIEW
   scene.add(body.mesh);
   outlineWidth.value = ((+(q.get('ow') || 1.8)) * 2 * Math.tan(Math.PI / 12)) / H;
   scene.add(outlineSkinned(body.mesh, body.skeleton, { inkW: true }).mesh);
-  let cy = 0, size = 240, az = +(q.get('az') ?? 30), el = +(q.get('el') ?? 8);
+  let cy = 0, size = 240, az = +(q.get('az') ?? 30), el = +(q.get('el') ?? 8), focus = null;
   if (ex) {
     setRoles(body, (h) => headRole(ex, h));
     setHands(body, ex.hands || 'fist');
@@ -48,9 +50,23 @@ for (const id of ids) for (const t0 of ts) for (const vw of (VIEWS.length ? VIEW
     const f = framing(ex); cy = f.cy; size = f.size;
     if (!ex.noFloor && q.get('floor')) addFloor(scene, mat);
     const g = new THREE.Group(); scene.add(g);
-    const up = buildProps(g, ex, mat, f.ox);
+    const up = q.get('props') === '0' ? () => {} : buildProps(g, ex, mat, f.ox);
     outlineGroup(g);
     const R = rig(ex, t, f.ox); poseBody(body, R); up(R);
+    if (q.get('focus')) focus = R.J[q.get('focus')];
+    // &mark=1: the rig's grip point and grip axis in each fist (red), to check where a bar would sit.
+    if (q.get('mark')) for (const s of [1, -1]) {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 34, 8), new THREE.MeshBasicMaterial({ color: '#e11' }));
+      m.position.set(...R.J[`grip${s}`]); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...R.axes[`grip${s}`]).normalize());
+      scene.add(m);
+      // green: the forearm's front (f) from the grip point; blue: along the forearm (u)
+      const fa = R.bones.find((b) => b.key === 'fa' && b.side === s);
+      for (const [dir, col] of [[fa.f, '#1b1'], [fa.u, '#14e']]) {
+        const k = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 12, 6), new THREE.MeshBasicMaterial({ color: col }));
+        k.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...dir));
+        k.position.set(...R.J[`grip${s}`].map((x, i) => x + dir[i] * 6)); scene.add(k);
+      }
+    }
     if (!q.get('az')) ({ az, el } = defaultView(ex));
     if (vw && vw !== 'def') [az, el] = vw;
   } else {
@@ -62,9 +78,10 @@ for (const id of ids) for (const t0 of ts) for (const vw of (VIEWS.length ? VIEW
   if (q.get('cy')) cy = +q.get('cy');
   if (q.get('size')) size = +q.get('size');
   const cam = new THREE.PerspectiveCamera(30, W / H, 1, 5000);
-  const d = size * 2.55, a = az * Math.PI / 180, e = el * Math.PI / 180;
-  cam.position.set(Math.cos(e) * Math.cos(a) * d, cy + Math.sin(e) * d, Math.cos(e) * Math.sin(a) * d);
-  cam.lookAt(0, cy, 0);
+  const d = focus ? +(q.get('dist') || 40) : size * 2.55, a = az * Math.PI / 180, e = el * Math.PI / 180;
+  const at = focus || [0, cy, 0];
+  cam.position.set(at[0] + Math.cos(e) * Math.cos(a) * d, at[1] + Math.sin(e) * d, at[2] + Math.cos(e) * Math.sin(a) * d);
+  cam.lookAt(...at);
   renderer.render(scene, cam);
   const fig = document.createElement('figure'); fig.style.margin = 0; fig.style.font = '11px system-ui';
   const img = new Image(); img.src = renderer.domElement.toDataURL(); img.width = W; fig.append(img);

@@ -14,7 +14,7 @@
  *
  * Plain arrays only, so it is unit-tested without WebGL.
  */
-import { backBarPoint, FLOOR_Y, rig, v, workingJoints } from './rig3d.js';
+import { backBarPoint, FLOOR_Y, frontBarPoint, rig, v, workingJoints } from './rig3d.js';
 
 const GRAVITY = [0, -1, 0];
 const mid = (R, a, b) => v.lerp(R.J[a], R.J[b], 0.5);
@@ -33,6 +33,7 @@ export function loadPointFn(ex, ox = 0) {
   const props = ex.props || [];
   const bar = props.find((p) => p.t === 'barbell');
   if (bar?.at === 'back') return (R) => backBarPoint(R.J, R.bones.find((b) => b.key === 'chest'));
+  if (bar?.at === 'front') return (R) => frontBarPoint(R.J, R.bones.find((b) => b.key === 'chest'));
   if (bar?.at === 'neck') return (R) => R.J.neck;
   if (bar?.at === 'hip') return (R) => R.J.hip;
   const held = props.find((p) => ['barbell', 'dumbbell', 'grip', 'cable'].includes(p.t));

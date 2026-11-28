@@ -14,6 +14,9 @@ import { analyse } from '../tools/body/clash.mjs';
  *   - machine parts that move with the body (src/lib/equipment.js): rollers and pads
  *     may touch the skin but not sink 1 unit into it; cables, ropes, bars and press
  *     levers never cross the skin except inside the fists holding them.
+ *   - a bar, cable bar or dumbbell handle lies in the fist's grip: along the knuckle line
+ *     (within 20°), through the grip point (within 2) and never through the palm or the
+ *     back of the hand (no palm points inside the bar).
  */
 const CONTACT = 20;
 const DB_TOUCH = 6;
@@ -28,7 +31,9 @@ describe('no body parts crossing', () => {
       const dbs = Object.entries(r.dumbbells).filter(([, w]) => w.c > DB_TOUCH).map(([k, w]) => `dumbbell through ${k} (${w.c} points) at t=${w.t}`);
       const pads = Object.entries(r.pads).filter(([, p]) => p.depth >= 1).map(([k, p]) => `machine ${k} ${p.depth} deep at t=${p.t}`);
       const rods = Object.entries(r.rods).map(([k, h]) => `${k} through the skin at t=${h.t}`);
-      expect([...body, ...props, ...dbs, ...pads, ...rods, ...floor], 'run: node tools/body/clash-report.mjs ' + ex.id).toEqual([]);
+      const grips = Object.entries(r.grips).filter(([, g]) => g.angle > 20 || g.off > 2 || g.palm > 0)
+        .map(([k, g]) => `bar through ${k} (${g.angle}° off the knuckles, ${g.off} off the grip, ${g.palm} palm points) at t=${g.t}`);
+      expect([...body, ...props, ...dbs, ...pads, ...rods, ...grips, ...floor], 'run: node tools/body/clash-report.mjs ' + ex.id).toEqual([]);
     });
   }
 }, 120000);
