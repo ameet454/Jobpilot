@@ -321,10 +321,14 @@ export function buildProps(group, ex, mat, ox) {
       for (const s of [1, -1]) {
         const handle = add(new THREE.Mesh(cyl(1.5, 12), mat.knurl));
         const cap = add(new THREE.Mesh(cyl(2.4, 12), mat.frame));
+        const side = add(new THREE.Mesh(cyl(2.2, 12), mat.frame));
         const lever = add(new THREE.Mesh(cyl(2.2, 12), mat.frame));
+        // A ball at the bend so the side arm and the lever read as one welded piece.
+        const knee = add(new THREE.Mesh(new THREE.SphereGeometry(2.2, 12, 8), mat.frame));
         updates.push((R) => {
           const q = pressArm(R, s, fr);
-          rod(handle, q.handle); rod(cap, q.cap); rod(lever, q.lever);
+          rod(handle, q.handle); rod(cap, q.cap); rod(side, q.side); rod(lever, q.lever);
+          knee.position.set(...q.lever.a);
         });
       }
       continue;

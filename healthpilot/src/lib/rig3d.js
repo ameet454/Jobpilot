@@ -246,11 +246,11 @@ function balanceLine(ex) {
 }
 
 const REACH = new WeakMap();
-/** Hand positions at pose A and pose B (centred at ox = 0), for straight-line reaching. */
+/** Hand and elbow positions at pose A and pose B (centred at ox = 0), for straight-line reaching. */
 function reachEnds(ex) {
   if (!REACH.has(ex)) {
     const A = rig(ex, 0, 0).J; const B = rig(ex, 1, 0).J;
-    REACH.set(ex, [{ 1: A.hand1, '-1': A['hand-1'] }, { 1: B.hand1, '-1': B['hand-1'] }]);
+    REACH.set(ex, [A, B].map((J) => ({ hand: { 1: J.hand1, '-1': J['hand-1'] }, elbow: { 1: J.elbow1, '-1': J['elbow-1'] }, grip: { 1: J.grip1, '-1': J['grip-1'] } })));
   }
   return REACH.get(ex);
 }
@@ -396,12 +396,32 @@ export function rig(ex, t, ox = 150) {
 
   // Presses, rows, pulldowns: the hands travel in a straight line between the key poses
   // and the elbows bend (and flare) in 3-D to follow them, bending the way the blend does.
+  // `elbows: 'out'` (seated chest press): the side-view blend would swing the upper arm down
+  // past the ribs mid-rep, so instead the elbows bend toward where they sit between the two
+  // key poses in 3-D: they travel round at the sides, at about handle height. (Tried for the
+  // bench presses too, but there it flares the elbows wider than either key pose.) The fists
+  // then turn in with the forearms, so it is the handles, not the wrists, that run straight,
+  // the way they do on a machine.
   if (t > 0 && t < 1 && motionPlan(ex).mode === 'reach') {
     const ends = reachEnds(ex);
+    const at = (k, s) => v.add(v.lerp(ends[0][k][s], ends[1][k][s], t), [-ox, 0, 0]);
     for (const s of [1, -1]) {
-      const H = v.add(v.lerp(ends[0][s], ends[1][s], t), [-ox, 0, 0]);
-      J[`elbow${s}`] = elbowFor(J[`shoulder${s}`], H, J[`elbow${s}`], LEN.upperArm, LEN.forearm);
-      J[`hand${s}`] = v.add(J[`elbow${s}`], v.mul(v.norm(v.sub(H, J[`elbow${s}`])), LEN.forearm));
+      const S = J[`shoulder${s}`];
+      const E = ex.elbows === 'out' ? at('elbow', s) : J[`elbow${s}`];
+      const place = (H) => {
+        J[`elbow${s}`] = elbowFor(S, H, E, LEN.upperArm, LEN.forearm);
+        J[`hand${s}`] = v.add(J[`elbow${s}`], v.mul(v.norm(v.sub(H, J[`elbow${s}`])), LEN.forearm));
+      };
+      let H = at('hand', s);
+      place(H);
+      if (ex.elbows === 'out') {
+        const G = at('grip', s);
+        for (let i = 0; i < 4; i += 1) {
+          const g = gripPoint(J[`hand${s}`], handFrame(ex, frame(J[`elbow${s}`], J[`hand${s}`], hint[`fa${s}`]), s, p.palm), s);
+          H = v.add(H, v.sub(G, g));
+          place(H);
+        }
+      }
     }
   }
   clearBar(ex, J, upperF, hint, p.palm);

@@ -190,8 +190,12 @@ export const EXERCISES = [
     breathe: 'Out as you press, in as you return.',
     alts: ['bench-press', 'db-bench-press', 'push-up'],
     props: [{ t: 'line', pts: [[100, 210], [160, 210]], w: 10 }, { t: 'line', pts: [[130, 214], [130, 240]], w: 6 }, { t: 'line', pts: [[102, 194], [95, 122]], w: 9 }, { t: 'grip', at: 'hand', kind: 'press' }],
-    A: { at: [130, 190], torso: -95, head: 0, ua: 145, fa: 5, th: 0, sh: 90, foot: 0 },
-    B: { at: [130, 190], torso: -95, head: 0, ua: 15, fa: 10, th: 0, sh: 90, foot: 0 },
+    // Handles at chest height. The elbows start behind the body and out to the sides at about
+    // handle height and sweep round at that height as the arms press forward (lib/rig3d.js
+    // `elbows: 'out'`), instead of dropping to the ribs mid-rep.
+    elbows: 'out',
+    A: { at: [130, 190], torso: -95, head: 0, ua: 153, fa: 3, th: 0, sh: 90, foot: 0, grip: 33, ez: 40 },
+    B: { at: [130, 190], torso: -95, head: 0, ua: 15, fa: 10, th: 0, sh: 90, foot: 0, grip: 31, ez: 30 },
   },
   {
     id: 'pec-deck', name: 'Pec Deck Fly', equipment: 'Pec deck machine', level: 'Beginner', view: 'front',

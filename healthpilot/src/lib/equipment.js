@@ -99,13 +99,18 @@ export function pressFrame(ex, ox) {
   const bx = (back ? Math.min(back.pts[0][0], back.pts[1][0]) : R0.J.hip[0] + ox - 25) - ox - 6;
   return { bx, py: R0.J.head[1] + 30, pz: 44 };
 }
-/** One press arm: the handle through the fist and the lever up to its pivot. */
+/**
+ * One press arm: the handle through the fist, a short arm straight out to the side, and the
+ * lever up to its pivot. The side arm keeps the lever off the back of the hand when the
+ * forearms angle in mid-press (elbows out) and the handle turns with the fist.
+ */
 export function pressArm(R, s, fr) {
   const ax = v.norm(R.axes[`grip${s}`]); const c = grip(R, s);
   const a = v.add(c, v.mul(ax, 7)); const b = v.sub(c, v.mul(ax, 7));
   const outer = Math.abs(a[2]) > Math.abs(b[2]) ? a : b; const inner = outer === a ? b : a;
   const end = v.add(outer, v.mul(v.norm(v.sub(outer, inner)), 2));
-  return { handle: { a: inner, b: outer, r: 1.5 }, cap: { a: outer, b: end, r: 2.4 }, lever: { a: end, b: [fr.bx + 6, fr.py, s * fr.pz], r: 2.2 } };
+  const knee = v.add(end, [0, 0, Math.sign(end[2]) * 6]);
+  return { handle: { a: inner, b: outer, r: 1.5 }, cap: { a: outer, b: end, r: 2.4 }, side: { a: end, b: knee, r: 2.2 }, lever: { a: knee, b: [fr.bx + 6, fr.py, s * fr.pz], r: 2.2 } };
 }
 
 /** Where a cable leaves its pulley (world). */
@@ -169,7 +174,7 @@ export function machineParts(ex, R, ox) {
     }
     if (p.t === 'grip' && p.kind === 'press') {
       const fr = pressFrame(ex, ox);
-      for (const s of [1, -1]) rods.push({ key: `lever${s}`, ...pressArm(R, s, fr).lever });
+      for (const s of [1, -1]) { const q = pressArm(R, s, fr); rods.push({ key: `lever${s}`, ...q.lever }, { key: `leverside${s}`, ...q.side }); }
     }
     if (p.t === 'grip' && !p.kind) rods.push({ key: 'bar', ...gripBar(R, p.mount ? POST_BAR : undefined) });
     if (p.t === 'grip' && !p.kind && p.mount === 'post') rods.push({ key: 'post', ...gripPost(ex, R, ox).post });
